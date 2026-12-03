@@ -1,0 +1,2482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BAM Explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a precise, calm sequencing-core instrument; findings first, no decoration.
+   IDEA: a genome browser's track stack crossed with a core facility's QC report.
+   PICTURE: spliced reads stacked over exons under a coverage hill and sashimi arcs; once loaded, live charts and the region browser.
+   COLOUR and TYPE: white or near-black ground, ink text, strand blue and orange taken from the reads; IBM Plex Sans with Plex Mono for coordinates.
+   LAYOUT: slim top bar, status band with progress, one ruled row of key figures, tabbed panels; everything stacks below 600px. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0f1216);--ink:light-dark(#15181d,#e9ecf0);--mute:light-dark(#5b6470,#9ba4af);
+  --line:light-dark(#e2e5e9,#283039);--soft:light-dark(#f4f6f8,#161b21);--hi:light-dark(#e9f1fc,#18263b);
+  --s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05);
+  --s5:light-dark(#ee7fac,#e24d8b);--s6:light-dark(#008a17,#0aac23);--s7:light-dark(#6a4ce2,#9887ef);--s8:light-dark(#ec4647,#eb6263);
+  --good:#0aac23;--warn:#fbb315;--serious:#f18a59;--crit:#dc3c3d;--gtx:light-dark(#006c10,#4cd264);
+  --sans:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3,h4{margin:0;font-weight:600;line-height:1.15;text-wrap:balance}
+h1{font-size:clamp(32px,4.4vw,48px);letter-spacing:-.02em}
+h2{font-size:24px}h3{font-size:18px;margin-bottom:10px}h4{font-size:15px}
+p{margin:0 0 12px}a{color:var(--s1)}
+.mono,code{font-family:var(--mono);font-size:.92em}code{overflow-wrap:anywhere}
+.mute{color:var(--mute)}.small{font-size:13px}
+button,select,input{font:inherit;color:inherit}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:15px;font-weight:500;white-space:nowrap}
+.btn:hover{background:var(--soft)}.btn.primary{background:var(--s1);border-color:var(--s1);color:#fff}.btn.primary:hover{filter:brightness(1.08)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.btn:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+select{max-width:100%}
+input[type=text],input[type=number],input[type=search],select{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px}
+label.chk{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;font-size:15px}
+label.chk input{width:18px;height:18px}
+/* top bar */
+.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:10px max(4vw,16px);border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:20}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:17px;margin-right:auto}
+.brand svg{width:30px;height:22px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:4px 10px;border-radius:99px;background:var(--soft);max-width:260px}
+.chip b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip i{font-style:normal;color:var(--mute);white-space:nowrap}
+/* intro */
+.intro .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,4vw,56px);align-items:center}
+.lede{font-size:17px;color:var(--mute);max-width:56ch;margin:14px 0 22px}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:22px;display:grid;gap:14px;transition:border-color .15s,background .15s}
+.drop.over{border-color:var(--s1);background:var(--hi)}
+.drop .row{display:flex;gap:10px;flex-wrap:wrap}
+.accepts{display:grid;gap:6px;font-size:14px;margin:0;padding:0;list-style:none}
+.accepts li{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px}
+.accepts code{font-weight:500}
+.private{font-size:14px;color:var(--mute);display:flex;gap:8px;align-items:flex-start}
+.private svg{flex:none;margin-top:3px}
+.hero{width:100%;aspect-ratio:14/9;display:block}
+.intro .what{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:start;gap:20px;border-top:1px solid var(--line);margin-top:clamp(24px,4vw,44px);padding-top:20px}
+.intro .what p{font-size:14px;color:var(--mute);margin:4px 0 0}
+/* status */
+.status .wrap{display:grid;gap:12px}
+.st-head{display:flex;gap:12px 24px;align-items:flex-end;flex-wrap:wrap}
+.st-head h2{font-size:clamp(22px,3vw,30px);overflow-wrap:anywhere}
+.meta{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--mute)}
+.meta b{color:var(--ink);font-weight:500}
+.prog{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;align-items:center}
+.bar{height:10px;border-radius:99px;background:var(--soft);overflow:hidden}
+.bar>i{display:block;height:100%;width:0;background:var(--s1);border-radius:99px;transition:width .25s}
+.msgs{display:grid;gap:8px}
+.msg{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:8px;background:var(--soft);font-size:14px}
+.msg.err{background:light-dark(#fdecec,#3a1717)}
+.msg .x{margin-left:auto;cursor:pointer;border:0;background:none;font-size:18px;line-height:1;color:var(--mute);min-width:28px;min-height:28px}
+details.settings{font-size:14px}
+details.settings summary{cursor:pointer;color:var(--mute);padding:6px 0}
+.setgrid{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;padding:10px 0}
+.setgrid label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.setgrid input[type=number]{width:11em}
+/* kpis */
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0 24px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:0 max(4vw,16px);padding:4px 0}
+.kpi{padding:12px 0}
+.kpi .l{font-size:13px;color:var(--mute)}
+.kpi .v{font-size:clamp(24px,2.6vw,32px);font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi .s{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+/* tabs */
+.tabs{display:flex;gap:4px;overflow-x:auto;padding:0 max(4vw,16px);border-bottom:1px solid var(--line);position:sticky;top:var(--toph,57px);background:var(--bg);z-index:15;scrollbar-width:none}
+.tabs button{flex:none;border:0;background:none;padding:0 14px;min-height:48px;font-size:15px;font-weight:500;color:var(--mute);border-bottom:2px solid transparent;cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--s1)}
+.tabs button:disabled{opacity:.4;cursor:default}
+/* panels */
+.panel .wrap{display:grid;gap:clamp(20px,3vw,36px)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,36px)}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+figure{margin:0}
+.card{display:grid;gap:8px;align-content:start}
+.card .sub{font-size:14px;color:var(--mute);margin:0}
+.fig{position:relative;min-height:240px}.fig.tall{min-height:320px}
+.fig>svg,.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+svg text{font-family:var(--sans);fill:var(--mute);font-size:12px}
+.ax line,.grid line{stroke:var(--line);stroke-width:1}
+.mk{fill:var(--s1)}.mk2{fill:var(--s2)}.mk3{fill:var(--s3)}
+.ln{fill:none;stroke:var(--s1);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.wash{fill:var(--s1);opacity:.1}
+.hov{fill:var(--ink);opacity:.06}
+.xh{stroke:var(--mute);stroke-width:1}
+.tip{position:fixed;z-index:50;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.4;padding:7px 10px;border-radius:6px;max-width:320px;box-shadow:0 4px 18px rgba(0,0,0,.18)}
+.tip b{font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:500;color:var(--mute);font-size:13px;white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
+th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--ink)}
+.scroll{overflow-x:auto}
+pre{overflow-x:auto;background:var(--soft);padding:14px;border-radius:8px;font:13px/1.5 var(--mono);margin:0;max-height:480px}
+/* notes */
+.notes{list-style:none;margin:0;padding:0;display:grid}
+.notes li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:4px 10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.notes li:first-child{padding-top:0}
+.notes .ic{width:20px;height:20px;margin-top:2px}
+.notes b{font-weight:600}
+.notes .val{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.notes p{grid-column:2/4;font-size:14px;color:var(--mute);margin:0}
+/* html bar rows */
+.rows{display:grid;gap:2px}
+.brow{display:grid;grid-template-columns:minmax(80px,10em) minmax(0,1fr) 7.5em;gap:10px;align-items:center;font-size:14px;padding:3px 0;border-radius:4px}
+.brow.click{cursor:pointer}.brow.click:hover{background:var(--soft)}
+.brow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brow .tr{height:14px;position:relative}
+.brow .tr i{position:absolute;left:0;top:0;bottom:0;background:var(--s1);border-radius:0 4px 4px 0;min-width:1px}
+.brow .vl{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.brow .vl span{color:var(--mute);font-size:12px;margin-left:4px}
+.seg{display:flex;height:22px;gap:2px;margin:8px 0 10px}
+.seg i{display:block;height:100%;min-width:2px}
+.seg i:first-child{border-radius:4px 0 0 4px}.seg i:last-child{border-radius:0 4px 4px 0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.statrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;border-bottom:1px solid var(--line);padding-bottom:16px}
+.statrow .v{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2}
+.statrow .l{font-size:13px;color:var(--mute)}
+.empty{padding:40px 0;max-width:60ch}
+.empty h3{font-size:22px}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.callout{border-left:3px solid var(--s1);padding:6px 14px;background:var(--hi);border-radius:0 8px 8px 0;font-size:15px}
+.callout.warn{border-left-color:var(--warn);background:light-dark(#fff7e3,#2f2610)}
+.strand-card{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:center}
+.big{font-size:clamp(28px,3.5vw,40px);font-weight:600;line-height:1.1}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:14px;margin:0}
+.kv dt{color:var(--mute)}.kv dd{margin:0}
+.pager{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+/* browser */
+.locus{display:flex;gap:8px;align-items:center;position:relative;flex:1 1 360px;max-width:34em}
+.locus input{flex:1 1 auto;width:auto}
+.sugg{position:absolute;top:48px;left:0;z-index:30;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);list-style:none;margin:0;padding:4px;min-width:280px;max-width:100%}
+.sugg li{padding:8px 10px;border-radius:6px;cursor:pointer;font-size:14px;display:flex;justify-content:space-between;gap:12px}
+.sugg li:hover,.sugg li.on{background:var(--soft)}
+.tracks{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;touch-action:pan-y}
+.tracks canvas{display:block;width:100%}
+#cvTop{cursor:grab}#cvTop.drag{cursor:grabbing}
+.readbox{max-height:440px;overflow-y:auto;border-top:1px solid var(--line)}
+.bstat{font-size:14px;color:var(--mute);min-height:22px}
+.readinfo{font-size:14px}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--s1);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;z-index:60}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(max-width:900px){.intro .wrap{grid-template-columns:minmax(0,1fr)}.hero{max-width:560px}.grid2{grid-template-columns:minmax(0,1fr)}.intro .what{grid-template-columns:repeat(2,minmax(0,1fr))}.strand-card{grid-template-columns:minmax(0,1fr)}.grid3{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.top{position:static}.tabs{top:0}table{font-size:13px}.intro .what{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+  .brow{grid-template-columns:minmax(60px,7em) minmax(0,1fr) 6.5em}.accepts li{grid-template-columns:minmax(0,1fr)}
+  .stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top" id="top">
+  <div class="brand"><svg viewBox="0 0 30 22" aria-hidden="true"><path d="M1 21 C5 21 6 9 10 9 S14 17 16 17 S20 3 24 3 S28 21 29 21Z" fill="#257de0" opacity=".18"/><path d="M1 21 C5 21 6 9 10 9 S14 17 16 17 S20 3 24 3 S28 21 29 21" fill="none" stroke="#257de0" stroke-width="2"/></svg>BAM Explorer</div>
+  <div class="chips" id="chips"></div>
+  <button class="btn sm" id="addBtn" hidden>Add files</button>
+  <button class="btn sm" id="newBtn" hidden>New session</button>
+</header>
+
+<section class="band intro" id="intro">
+  <div class="wrap">
+    <div>
+      <h1>Look inside an RNA-seq BAM file without leaving the browser</h1>
+      <p class="lede">Drop an aligned BAM to get mapping and splicing QC, per-chromosome coverage and a region browser with sashimi arcs. Add a GTF, GFF3 or BED file to count reads per gene and work out the library's strandedness.</p>
+      <div class="drop" id="drop">
+        <div class="row">
+          <button class="btn primary" id="pickBtn">Choose files</button>
+          <button class="btn" id="demoBtn">Try the demo data</button>
+        </div>
+        <ul class="accepts">
+          <li><code>.bam</code><span>Required. Coordinate-sorted or not, any size.</span></li>
+          <li><code>.bai</code><span>Optional. Lets you browse regions before the scan finishes.</span></li>
+          <li><code>.gtf .gff3 .bed</code><span>Optional, may be gzipped. Gene counts, strandedness, exon/intron/intergenic split.</span></li>
+        </ul>
+        <div class="private"><svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><rect x="1" y="7" width="12" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>Files are read by your browser on this computer. Nothing is uploaded anywhere. Or drop the files anywhere on this page.</span></div>
+      </div>
+      <input type="file" id="fileIn" multiple hidden>
+    </div>
+    <svg class="hero" id="hero" viewBox="0 0 560 360" role="img" aria-label="Diagram: spliced reads stacked over three exons, with the coverage they produce and arcs counting reads that join each pair of exons"></svg>
+  </div>
+  <div class="wrap what">
+    <div><h4>Alignment QC</h4><p>flagstat-style counts, unique vs multi-mapped reads, MAPQ, read length, base quality, GC and insert size.</p></div>
+    <div><h4>Splicing</h4><p>Spliced-read rate, every junction with read support, intron lengths, and known vs novel junctions.</p></div>
+    <div><h4>Genes</h4><p>featureCounts-style counts in all three strand modes, CPM and TPM, biotypes and rRNA share.</p></div>
+    <div><h4>Region browser</h4><p>Coverage, sashimi arcs, gene models and individual reads for any locus or gene name.</p></div>
+  </div>
+</section>
+
+<main id="app" hidden>
+  <section class="band status"><div class="wrap" id="status"></div></section>
+  <section class="kpis" id="kpis"></section>
+  <nav class="tabs" id="tabs" role="tablist">
+    <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
+    <button role="tab" data-tab="reads" aria-selected="false">Read QC</button>
+    <button role="tab" data-tab="splicing" aria-selected="false">Splicing</button>
+    <button role="tab" data-tab="chroms" aria-selected="false">Chromosomes</button>
+    <button role="tab" data-tab="genes" aria-selected="false">Genes</button>
+    <button role="tab" data-tab="browser" aria-selected="false">Browser</button>
+    <button role="tab" data-tab="header" aria-selected="false">Header</button>
+  </nav>
+  <section class="band panel"><div class="wrap" id="panel"></div></section>
+</main>
+<div class="tip" id="tip" hidden></div>
+
+<script type="text/plain" id="pako-src">/*! pako 2.1.0 https://github.com/nodeca/pako @license (MIT AND Zlib) */
+!function(e,t){"object"==typeof exports&&"undefined"!=typeof module?t(exports):"function"==typeof define&&define.amd?define(["exports"],t):t((e="undefined"!=typeof globalThis?globalThis:e||self).pako={})}(this,(function(e){"use strict";var t=(e,t,i,n)=>{let a=65535&e|0,r=e>>>16&65535|0,o=0;for(;0!==i;){o=i>2e3?2e3:i,i-=o;do{a=a+t[n++]|0,r=r+a|0}while(--o);a%=65521,r%=65521}return a|r<<16|0};const i=new Uint32Array((()=>{let e,t=[];for(var i=0;i<256;i++){e=i;for(var n=0;n<8;n++)e=1&e?3988292384^e>>>1:e>>>1;t[i]=e}return t})());var n=(e,t,n,a)=>{const r=i,o=a+n;e^=-1;for(let i=a;i<o;i++)e=e>>>8^r[255&(e^t[i])];return-1^e};const a=16209;var r=function(e,t){let i,n,r,o,s,l,d,f,c,h,u,w,b,m,k,_,g,p,v,x,y,E,R,A;const Z=e.state;i=e.next_in,R=e.input,n=i+(e.avail_in-5),r=e.next_out,A=e.output,o=r-(t-e.avail_out),s=r+(e.avail_out-257),l=Z.dmax,d=Z.wsize,f=Z.whave,c=Z.wnext,h=Z.window,u=Z.hold,w=Z.bits,b=Z.lencode,m=Z.distcode,k=(1<<Z.lenbits)-1,_=(1<<Z.distbits)-1;e:do{w<15&&(u+=R[i++]<<w,w+=8,u+=R[i++]<<w,w+=8),g=b[u&k];t:for(;;){if(p=g>>>24,u>>>=p,w-=p,p=g>>>16&255,0===p)A[r++]=65535&g;else{if(!(16&p)){if(0==(64&p)){g=b[(65535&g)+(u&(1<<p)-1)];continue t}if(32&p){Z.mode=16191;break e}e.msg="invalid literal/length code",Z.mode=a;break e}v=65535&g,p&=15,p&&(w<p&&(u+=R[i++]<<w,w+=8),v+=u&(1<<p)-1,u>>>=p,w-=p),w<15&&(u+=R[i++]<<w,w+=8,u+=R[i++]<<w,w+=8),g=m[u&_];i:for(;;){if(p=g>>>24,u>>>=p,w-=p,p=g>>>16&255,!(16&p)){if(0==(64&p)){g=m[(65535&g)+(u&(1<<p)-1)];continue i}e.msg="invalid distance code",Z.mode=a;break e}if(x=65535&g,p&=15,w<p&&(u+=R[i++]<<w,w+=8,w<p&&(u+=R[i++]<<w,w+=8)),x+=u&(1<<p)-1,x>l){e.msg="invalid distance too far back",Z.mode=a;break e}if(u>>>=p,w-=p,p=r-o,x>p){if(p=x-p,p>f&&Z.sane){e.msg="invalid distance too far back",Z.mode=a;break e}if(y=0,E=h,0===c){if(y+=d-p,p<v){v-=p;do{A[r++]=h[y++]}while(--p);y=r-x,E=A}}else if(c<p){if(y+=d+c-p,p-=c,p<v){v-=p;do{A[r++]=h[y++]}while(--p);if(y=0,c<v){p=c,v-=p;do{A[r++]=h[y++]}while(--p);y=r-x,E=A}}}else if(y+=c-p,p<v){v-=p;do{A[r++]=h[y++]}while(--p);y=r-x,E=A}for(;v>2;)A[r++]=E[y++],A[r++]=E[y++],A[r++]=E[y++],v-=3;v&&(A[r++]=E[y++],v>1&&(A[r++]=E[y++]))}else{y=r-x;do{A[r++]=A[y++],A[r++]=A[y++],A[r++]=A[y++],v-=3}while(v>2);v&&(A[r++]=A[y++],v>1&&(A[r++]=A[y++]))}break}}break}}while(i<n&&r<s);v=w>>3,i-=v,w-=v<<3,u&=(1<<w)-1,e.next_in=i,e.next_out=r,e.avail_in=i<n?n-i+5:5-(i-n),e.avail_out=r<s?s-r+257:257-(r-s),Z.hold=u,Z.bits=w};const o=15,s=new Uint16Array([3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258,0,0]),l=new Uint8Array([16,16,16,16,16,16,16,16,17,17,17,17,18,18,18,18,19,19,19,19,20,20,20,20,21,21,21,21,16,72,78]),d=new Uint16Array([1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577,0,0]),f=new Uint8Array([16,16,16,16,17,17,18,18,19,19,20,20,21,21,22,22,23,23,24,24,25,25,26,26,27,27,28,28,29,29,64,64]);var c=(e,t,i,n,a,r,c,h)=>{const u=h.bits;let w,b,m,k,_,g,p=0,v=0,x=0,y=0,E=0,R=0,A=0,Z=0,S=0,T=0,O=null;const U=new Uint16Array(16),D=new Uint16Array(16);let I,B,N,C=null;for(p=0;p<=o;p++)U[p]=0;for(v=0;v<n;v++)U[t[i+v]]++;for(E=u,y=o;y>=1&&0===U[y];y--);if(E>y&&(E=y),0===y)return a[r++]=20971520,a[r++]=20971520,h.bits=1,0;for(x=1;x<y&&0===U[x];x++);for(E<x&&(E=x),Z=1,p=1;p<=o;p++)if(Z<<=1,Z-=U[p],Z<0)return-1;if(Z>0&&(0===e||1!==y))return-1;for(D[1]=0,p=1;p<o;p++)D[p+1]=D[p]+U[p];for(v=0;v<n;v++)0!==t[i+v]&&(c[D[t[i+v]]++]=v);if(0===e?(O=C=c,g=20):1===e?(O=s,C=l,g=257):(O=d,C=f,g=0),T=0,v=0,p=x,_=r,R=E,A=0,m=-1,S=1<<E,k=S-1,1===e&&S>852||2===e&&S>592)return 1;for(;;){I=p-A,c[v]+1<g?(B=0,N=c[v]):c[v]>=g?(B=C[c[v]-g],N=O[c[v]-g]):(B=96,N=0),w=1<<p-A,b=1<<R,x=b;do{b-=w,a[_+(T>>A)+b]=I<<24|B<<16|N|0}while(0!==b);for(w=1<<p-1;T&w;)w>>=1;if(0!==w?(T&=w-1,T+=w):T=0,v++,0==--U[p]){if(p===y)break;p=t[i+c[v]]}if(p>E&&(T&k)!==m){for(0===A&&(A=E),_+=x,R=p-A,Z=1<<R;R+A<y&&(Z-=U[R+A],!(Z<=0));)R++,Z<<=1;if(S+=1<<R,1===e&&S>852||2===e&&S>592)return 1;m=T&k,a[m]=E<<24|R<<16|_-r|0}}return 0!==T&&(a[_+T]=p-A<<24|64<<16|0),h.bits=E,0},h={Z_NO_FLUSH:0,Z_PARTIAL_FLUSH:1,Z_SYNC_FLUSH:2,Z_FULL_FLUSH:3,Z_FINISH:4,Z_BLOCK:5,Z_TREES:6,Z_OK:0,Z_STREAM_END:1,Z_NEED_DICT:2,Z_ERRNO:-1,Z_STREAM_ERROR:-2,Z_DATA_ERROR:-3,Z_MEM_ERROR:-4,Z_BUF_ERROR:-5,Z_NO_COMPRESSION:0,Z_BEST_SPEED:1,Z_BEST_COMPRESSION:9,Z_DEFAULT_COMPRESSION:-1,Z_FILTERED:1,Z_HUFFMAN_ONLY:2,Z_RLE:3,Z_FIXED:4,Z_DEFAULT_STRATEGY:0,Z_BINARY:0,Z_TEXT:1,Z_UNKNOWN:2,Z_DEFLATED:8};const{Z_FINISH:u,Z_BLOCK:w,Z_TREES:b,Z_OK:m,Z_STREAM_END:k,Z_NEED_DICT:_,Z_STREAM_ERROR:g,Z_DATA_ERROR:p,Z_MEM_ERROR:v,Z_BUF_ERROR:x,Z_DEFLATED:y}=h,E=16180,R=16190,A=16191,Z=16192,S=16194,T=16199,O=16200,U=16206,D=16209,I=e=>(e>>>24&255)+(e>>>8&65280)+((65280&e)<<8)+((255&e)<<24);function B(){this.strm=null,this.mode=0,this.last=!1,this.wrap=0,this.havedict=!1,this.flags=0,this.dmax=0,this.check=0,this.total=0,this.head=null,this.wbits=0,this.wsize=0,this.whave=0,this.wnext=0,this.window=null,this.hold=0,this.bits=0,this.length=0,this.offset=0,this.extra=0,this.lencode=null,this.distcode=null,this.lenbits=0,this.distbits=0,this.ncode=0,this.nlen=0,this.ndist=0,this.have=0,this.next=null,this.lens=new Uint16Array(320),this.work=new Uint16Array(288),this.lendyn=null,this.distdyn=null,this.sane=0,this.back=0,this.was=0}const N=e=>{if(!e)return 1;const t=e.state;return!t||t.strm!==e||t.mode<E||t.mode>16211?1:0},C=e=>{if(N(e))return g;const t=e.state;return e.total_in=e.total_out=t.total=0,e.msg="",t.wrap&&(e.adler=1&t.wrap),t.mode=E,t.last=0,t.havedict=0,t.flags=-1,t.dmax=32768,t.head=null,t.hold=0,t.bits=0,t.lencode=t.lendyn=new Int32Array(852),t.distcode=t.distdyn=new Int32Array(592),t.sane=1,t.back=-1,m},z=e=>{if(N(e))return g;const t=e.state;return t.wsize=0,t.whave=0,t.wnext=0,C(e)},F=(e,t)=>{let i;if(N(e))return g;const n=e.state;return t<0?(i=0,t=-t):(i=5+(t>>4),t<48&&(t&=15)),t&&(t<8||t>15)?g:(null!==n.window&&n.wbits!==t&&(n.window=null),n.wrap=i,n.wbits=t,z(e))},L=(e,t)=>{if(!e)return g;const i=new B;e.state=i,i.strm=e,i.window=null,i.mode=E;const n=F(e,t);return n!==m&&(e.state=null),n};let M,H,j=!0;const K=e=>{if(j){M=new Int32Array(512),H=new Int32Array(32);let t=0;for(;t<144;)e.lens[t++]=8;for(;t<256;)e.lens[t++]=9;for(;t<280;)e.lens[t++]=7;for(;t<288;)e.lens[t++]=8;for(c(1,e.lens,0,288,M,0,e.work,{bits:9}),t=0;t<32;)e.lens[t++]=5;c(2,e.lens,0,32,H,0,e.work,{bits:5}),j=!1}e.lencode=M,e.lenbits=9,e.distcode=H,e.distbits=5},P=(e,t,i,n)=>{let a;const r=e.state;return null===r.window&&(r.wsize=1<<r.wbits,r.wnext=0,r.whave=0,r.window=new Uint8Array(r.wsize)),n>=r.wsize?(r.window.set(t.subarray(i-r.wsize,i),0),r.wnext=0,r.whave=r.wsize):(a=r.wsize-r.wnext,a>n&&(a=n),r.window.set(t.subarray(i-n,i-n+a),r.wnext),(n-=a)?(r.window.set(t.subarray(i-n,i),0),r.wnext=n,r.whave=r.wsize):(r.wnext+=a,r.wnext===r.wsize&&(r.wnext=0),r.whave<r.wsize&&(r.whave+=a))),0};var Y={inflateReset:z,inflateReset2:F,inflateResetKeep:C,inflateInit:e=>L(e,15),inflateInit2:L,inflate:(e,i)=>{let a,o,s,l,d,f,h,B,C,z,F,L,M,H,j,Y,G,X,W,q,J,Q,V=0;const $=new Uint8Array(4);let ee,te;const ie=new Uint8Array([16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15]);if(N(e)||!e.output||!e.input&&0!==e.avail_in)return g;a=e.state,a.mode===A&&(a.mode=Z),d=e.next_out,s=e.output,h=e.avail_out,l=e.next_in,o=e.input,f=e.avail_in,B=a.hold,C=a.bits,z=f,F=h,Q=m;e:for(;;)switch(a.mode){case E:if(0===a.wrap){a.mode=Z;break}for(;C<16;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}if(2&a.wrap&&35615===B){0===a.wbits&&(a.wbits=15),a.check=0,$[0]=255&B,$[1]=B>>>8&255,a.check=n(a.check,$,2,0),B=0,C=0,a.mode=16181;break}if(a.head&&(a.head.done=!1),!(1&a.wrap)||(((255&B)<<8)+(B>>8))%31){e.msg="incorrect header check",a.mode=D;break}if((15&B)!==y){e.msg="unknown compression method",a.mode=D;break}if(B>>>=4,C-=4,J=8+(15&B),0===a.wbits&&(a.wbits=J),J>15||J>a.wbits){e.msg="invalid window size",a.mode=D;break}a.dmax=1<<a.wbits,a.flags=0,e.adler=a.check=1,a.mode=512&B?16189:A,B=0,C=0;break;case 16181:for(;C<16;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}if(a.flags=B,(255&a.flags)!==y){e.msg="unknown compression method",a.mode=D;break}if(57344&a.flags){e.msg="unknown header flags set",a.mode=D;break}a.head&&(a.head.text=B>>8&1),512&a.flags&&4&a.wrap&&($[0]=255&B,$[1]=B>>>8&255,a.check=n(a.check,$,2,0)),B=0,C=0,a.mode=16182;case 16182:for(;C<32;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}a.head&&(a.head.time=B),512&a.flags&&4&a.wrap&&($[0]=255&B,$[1]=B>>>8&255,$[2]=B>>>16&255,$[3]=B>>>24&255,a.check=n(a.check,$,4,0)),B=0,C=0,a.mode=16183;case 16183:for(;C<16;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}a.head&&(a.head.xflags=255&B,a.head.os=B>>8),512&a.flags&&4&a.wrap&&($[0]=255&B,$[1]=B>>>8&255,a.check=n(a.check,$,2,0)),B=0,C=0,a.mode=16184;case 16184:if(1024&a.flags){for(;C<16;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}a.length=B,a.head&&(a.head.extra_len=B),512&a.flags&&4&a.wrap&&($[0]=255&B,$[1]=B>>>8&255,a.check=n(a.check,$,2,0)),B=0,C=0}else a.head&&(a.head.extra=null);a.mode=16185;case 16185:if(1024&a.flags&&(L=a.length,L>f&&(L=f),L&&(a.head&&(J=a.head.extra_len-a.length,a.head.extra||(a.head.extra=new Uint8Array(a.head.extra_len)),a.head.extra.set(o.subarray(l,l+L),J)),512&a.flags&&4&a.wrap&&(a.check=n(a.check,o,L,l)),f-=L,l+=L,a.length-=L),a.length))break e;a.length=0,a.mode=16186;case 16186:if(2048&a.flags){if(0===f)break e;L=0;do{J=o[l+L++],a.head&&J&&a.length<65536&&(a.head.name+=String.fromCharCode(J))}while(J&&L<f);if(512&a.flags&&4&a.wrap&&(a.check=n(a.check,o,L,l)),f-=L,l+=L,J)break e}else a.head&&(a.head.name=null);a.length=0,a.mode=16187;case 16187:if(4096&a.flags){if(0===f)break e;L=0;do{J=o[l+L++],a.head&&J&&a.length<65536&&(a.head.comment+=String.fromCharCode(J))}while(J&&L<f);if(512&a.flags&&4&a.wrap&&(a.check=n(a.check,o,L,l)),f-=L,l+=L,J)break e}else a.head&&(a.head.comment=null);a.mode=16188;case 16188:if(512&a.flags){for(;C<16;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}if(4&a.wrap&&B!==(65535&a.check)){e.msg="header crc mismatch",a.mode=D;break}B=0,C=0}a.head&&(a.head.hcrc=a.flags>>9&1,a.head.done=!0),e.adler=a.check=0,a.mode=A;break;case 16189:for(;C<32;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}e.adler=a.check=I(B),B=0,C=0,a.mode=R;case R:if(0===a.havedict)return e.next_out=d,e.avail_out=h,e.next_in=l,e.avail_in=f,a.hold=B,a.bits=C,_;e.adler=a.check=1,a.mode=A;case A:if(i===w||i===b)break e;case Z:if(a.last){B>>>=7&C,C-=7&C,a.mode=U;break}for(;C<3;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}switch(a.last=1&B,B>>>=1,C-=1,3&B){case 0:a.mode=16193;break;case 1:if(K(a),a.mode=T,i===b){B>>>=2,C-=2;break e}break;case 2:a.mode=16196;break;case 3:e.msg="invalid block type",a.mode=D}B>>>=2,C-=2;break;case 16193:for(B>>>=7&C,C-=7&C;C<32;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}if((65535&B)!=(B>>>16^65535)){e.msg="invalid stored block lengths",a.mode=D;break}if(a.length=65535&B,B=0,C=0,a.mode=S,i===b)break e;case S:a.mode=16195;case 16195:if(L=a.length,L){if(L>f&&(L=f),L>h&&(L=h),0===L)break e;s.set(o.subarray(l,l+L),d),f-=L,l+=L,h-=L,d+=L,a.length-=L;break}a.mode=A;break;case 16196:for(;C<14;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}if(a.nlen=257+(31&B),B>>>=5,C-=5,a.ndist=1+(31&B),B>>>=5,C-=5,a.ncode=4+(15&B),B>>>=4,C-=4,a.nlen>286||a.ndist>30){e.msg="too many length or distance symbols",a.mode=D;break}a.have=0,a.mode=16197;case 16197:for(;a.have<a.ncode;){for(;C<3;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}a.lens[ie[a.have++]]=7&B,B>>>=3,C-=3}for(;a.have<19;)a.lens[ie[a.have++]]=0;if(a.lencode=a.lendyn,a.lenbits=7,ee={bits:a.lenbits},Q=c(0,a.lens,0,19,a.lencode,0,a.work,ee),a.lenbits=ee.bits,Q){e.msg="invalid code lengths set",a.mode=D;break}a.have=0,a.mode=16198;case 16198:for(;a.have<a.nlen+a.ndist;){for(;V=a.lencode[B&(1<<a.lenbits)-1],j=V>>>24,Y=V>>>16&255,G=65535&V,!(j<=C);){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}if(G<16)B>>>=j,C-=j,a.lens[a.have++]=G;else{if(16===G){for(te=j+2;C<te;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}if(B>>>=j,C-=j,0===a.have){e.msg="invalid bit length repeat",a.mode=D;break}J=a.lens[a.have-1],L=3+(3&B),B>>>=2,C-=2}else if(17===G){for(te=j+3;C<te;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}B>>>=j,C-=j,J=0,L=3+(7&B),B>>>=3,C-=3}else{for(te=j+7;C<te;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}B>>>=j,C-=j,J=0,L=11+(127&B),B>>>=7,C-=7}if(a.have+L>a.nlen+a.ndist){e.msg="invalid bit length repeat",a.mode=D;break}for(;L--;)a.lens[a.have++]=J}}if(a.mode===D)break;if(0===a.lens[256]){e.msg="invalid code -- missing end-of-block",a.mode=D;break}if(a.lenbits=9,ee={bits:a.lenbits},Q=c(1,a.lens,0,a.nlen,a.lencode,0,a.work,ee),a.lenbits=ee.bits,Q){e.msg="invalid literal/lengths set",a.mode=D;break}if(a.distbits=6,a.distcode=a.distdyn,ee={bits:a.distbits},Q=c(2,a.lens,a.nlen,a.ndist,a.distcode,0,a.work,ee),a.distbits=ee.bits,Q){e.msg="invalid distances set",a.mode=D;break}if(a.mode=T,i===b)break e;case T:a.mode=O;case O:if(f>=6&&h>=258){e.next_out=d,e.avail_out=h,e.next_in=l,e.avail_in=f,a.hold=B,a.bits=C,r(e,F),d=e.next_out,s=e.output,h=e.avail_out,l=e.next_in,o=e.input,f=e.avail_in,B=a.hold,C=a.bits,a.mode===A&&(a.back=-1);break}for(a.back=0;V=a.lencode[B&(1<<a.lenbits)-1],j=V>>>24,Y=V>>>16&255,G=65535&V,!(j<=C);){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}if(Y&&0==(240&Y)){for(X=j,W=Y,q=G;V=a.lencode[q+((B&(1<<X+W)-1)>>X)],j=V>>>24,Y=V>>>16&255,G=65535&V,!(X+j<=C);){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}B>>>=X,C-=X,a.back+=X}if(B>>>=j,C-=j,a.back+=j,a.length=G,0===Y){a.mode=16205;break}if(32&Y){a.back=-1,a.mode=A;break}if(64&Y){e.msg="invalid literal/length code",a.mode=D;break}a.extra=15&Y,a.mode=16201;case 16201:if(a.extra){for(te=a.extra;C<te;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}a.length+=B&(1<<a.extra)-1,B>>>=a.extra,C-=a.extra,a.back+=a.extra}a.was=a.length,a.mode=16202;case 16202:for(;V=a.distcode[B&(1<<a.distbits)-1],j=V>>>24,Y=V>>>16&255,G=65535&V,!(j<=C);){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}if(0==(240&Y)){for(X=j,W=Y,q=G;V=a.distcode[q+((B&(1<<X+W)-1)>>X)],j=V>>>24,Y=V>>>16&255,G=65535&V,!(X+j<=C);){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}B>>>=X,C-=X,a.back+=X}if(B>>>=j,C-=j,a.back+=j,64&Y){e.msg="invalid distance code",a.mode=D;break}a.offset=G,a.extra=15&Y,a.mode=16203;case 16203:if(a.extra){for(te=a.extra;C<te;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}a.offset+=B&(1<<a.extra)-1,B>>>=a.extra,C-=a.extra,a.back+=a.extra}if(a.offset>a.dmax){e.msg="invalid distance too far back",a.mode=D;break}a.mode=16204;case 16204:if(0===h)break e;if(L=F-h,a.offset>L){if(L=a.offset-L,L>a.whave&&a.sane){e.msg="invalid distance too far back",a.mode=D;break}L>a.wnext?(L-=a.wnext,M=a.wsize-L):M=a.wnext-L,L>a.length&&(L=a.length),H=a.window}else H=s,M=d-a.offset,L=a.length;L>h&&(L=h),h-=L,a.length-=L;do{s[d++]=H[M++]}while(--L);0===a.length&&(a.mode=O);break;case 16205:if(0===h)break e;s[d++]=a.length,h--,a.mode=O;break;case U:if(a.wrap){for(;C<32;){if(0===f)break e;f--,B|=o[l++]<<C,C+=8}if(F-=h,e.total_out+=F,a.total+=F,4&a.wrap&&F&&(e.adler=a.check=a.flags?n(a.check,s,F,d-F):t(a.check,s,F,d-F)),F=h,4&a.wrap&&(a.flags?B:I(B))!==a.check){e.msg="incorrect data check",a.mode=D;break}B=0,C=0}a.mode=16207;case 16207:if(a.wrap&&a.flags){for(;C<32;){if(0===f)break e;f--,B+=o[l++]<<C,C+=8}if(4&a.wrap&&B!==(4294967295&a.total)){e.msg="incorrect length check",a.mode=D;break}B=0,C=0}a.mode=16208;case 16208:Q=k;break e;case D:Q=p;break e;case 16210:return v;default:return g}return e.next_out=d,e.avail_out=h,e.next_in=l,e.avail_in=f,a.hold=B,a.bits=C,(a.wsize||F!==e.avail_out&&a.mode<D&&(a.mode<U||i!==u))&&P(e,e.output,e.next_out,F-e.avail_out),z-=e.avail_in,F-=e.avail_out,e.total_in+=z,e.total_out+=F,a.total+=F,4&a.wrap&&F&&(e.adler=a.check=a.flags?n(a.check,s,F,e.next_out-F):t(a.check,s,F,e.next_out-F)),e.data_type=a.bits+(a.last?64:0)+(a.mode===A?128:0)+(a.mode===T||a.mode===S?256:0),(0===z&&0===F||i===u)&&Q===m&&(Q=x),Q},inflateEnd:e=>{if(N(e))return g;let t=e.state;return t.window&&(t.window=null),e.state=null,m},inflateGetHeader:(e,t)=>{if(N(e))return g;const i=e.state;return 0==(2&i.wrap)?g:(i.head=t,t.done=!1,m)},inflateSetDictionary:(e,i)=>{const n=i.length;let a,r,o;return N(e)?g:(a=e.state,0!==a.wrap&&a.mode!==R?g:a.mode===R&&(r=1,r=t(r,i,n,0),r!==a.check)?p:(o=P(e,i,n,n),o?(a.mode=16210,v):(a.havedict=1,m)))},inflateInfo:"pako inflate (from Nodeca project)"};const G=(e,t)=>Object.prototype.hasOwnProperty.call(e,t);var X=function(e){const t=Array.prototype.slice.call(arguments,1);for(;t.length;){const i=t.shift();if(i){if("object"!=typeof i)throw new TypeError(i+"must be non-object");for(const t in i)G(i,t)&&(e[t]=i[t])}}return e},W=e=>{let t=0;for(let i=0,n=e.length;i<n;i++)t+=e[i].length;const i=new Uint8Array(t);for(let t=0,n=0,a=e.length;t<a;t++){let a=e[t];i.set(a,n),n+=a.length}return i};let q=!0;try{String.fromCharCode.apply(null,new Uint8Array(1))}catch(e){q=!1}const J=new Uint8Array(256);for(let e=0;e<256;e++)J[e]=e>=252?6:e>=248?5:e>=240?4:e>=224?3:e>=192?2:1;J[254]=J[254]=1;var Q=e=>{if("function"==typeof TextEncoder&&TextEncoder.prototype.encode)return(new TextEncoder).encode(e);let t,i,n,a,r,o=e.length,s=0;for(a=0;a<o;a++)i=e.charCodeAt(a),55296==(64512&i)&&a+1<o&&(n=e.charCodeAt(a+1),56320==(64512&n)&&(i=65536+(i-55296<<10)+(n-56320),a++)),s+=i<128?1:i<2048?2:i<65536?3:4;for(t=new Uint8Array(s),r=0,a=0;r<s;a++)i=e.charCodeAt(a),55296==(64512&i)&&a+1<o&&(n=e.charCodeAt(a+1),56320==(64512&n)&&(i=65536+(i-55296<<10)+(n-56320),a++)),i<128?t[r++]=i:i<2048?(t[r++]=192|i>>>6,t[r++]=128|63&i):i<65536?(t[r++]=224|i>>>12,t[r++]=128|i>>>6&63,t[r++]=128|63&i):(t[r++]=240|i>>>18,t[r++]=128|i>>>12&63,t[r++]=128|i>>>6&63,t[r++]=128|63&i);return t},V=(e,t)=>{const i=t||e.length;if("function"==typeof TextDecoder&&TextDecoder.prototype.decode)return(new TextDecoder).decode(e.subarray(0,t));let n,a;const r=new Array(2*i);for(a=0,n=0;n<i;){let t=e[n++];if(t<128){r[a++]=t;continue}let o=J[t];if(o>4)r[a++]=65533,n+=o-1;else{for(t&=2===o?31:3===o?15:7;o>1&&n<i;)t=t<<6|63&e[n++],o--;o>1?r[a++]=65533:t<65536?r[a++]=t:(t-=65536,r[a++]=55296|t>>10&1023,r[a++]=56320|1023&t)}}return((e,t)=>{if(t<65534&&e.subarray&&q)return String.fromCharCode.apply(null,e.length===t?e:e.subarray(0,t));let i="";for(let n=0;n<t;n++)i+=String.fromCharCode(e[n]);return i})(r,a)},$=(e,t)=>{(t=t||e.length)>e.length&&(t=e.length);let i=t-1;for(;i>=0&&128==(192&e[i]);)i--;return i<0||0===i?t:i+J[e[i]]>t?i:t},ee={2:"need dictionary",1:"stream end",0:"","-1":"file error","-2":"stream error","-3":"data error","-4":"insufficient memory","-5":"buffer error","-6":"incompatible version"};var te=function(){this.input=null,this.next_in=0,this.avail_in=0,this.total_in=0,this.output=null,this.next_out=0,this.avail_out=0,this.total_out=0,this.msg="",this.state=null,this.data_type=2,this.adler=0};var ie=function(){this.text=0,this.time=0,this.xflags=0,this.os=0,this.extra=null,this.extra_len=0,this.name="",this.comment="",this.hcrc=0,this.done=!1};const ne=Object.prototype.toString,{Z_NO_FLUSH:ae,Z_FINISH:re,Z_OK:oe,Z_STREAM_END:se,Z_NEED_DICT:le,Z_STREAM_ERROR:de,Z_DATA_ERROR:fe,Z_MEM_ERROR:ce}=h;function he(e){this.options=X({chunkSize:65536,windowBits:15,to:""},e||{});const t=this.options;t.raw&&t.windowBits>=0&&t.windowBits<16&&(t.windowBits=-t.windowBits,0===t.windowBits&&(t.windowBits=-15)),!(t.windowBits>=0&&t.windowBits<16)||e&&e.windowBits||(t.windowBits+=32),t.windowBits>15&&t.windowBits<48&&0==(15&t.windowBits)&&(t.windowBits|=15),this.err=0,this.msg="",this.ended=!1,this.chunks=[],this.strm=new te,this.strm.avail_out=0;let i=Y.inflateInit2(this.strm,t.windowBits);if(i!==oe)throw new Error(ee[i]);if(this.header=new ie,Y.inflateGetHeader(this.strm,this.header),t.dictionary&&("string"==typeof t.dictionary?t.dictionary=Q(t.dictionary):"[object ArrayBuffer]"===ne.call(t.dictionary)&&(t.dictionary=new Uint8Array(t.dictionary)),t.raw&&(i=Y.inflateSetDictionary(this.strm,t.dictionary),i!==oe)))throw new Error(ee[i])}function ue(e,t){const i=new he(t);if(i.push(e),i.err)throw i.msg||ee[i.err];return i.result}he.prototype.push=function(e,t){const i=this.strm,n=this.options.chunkSize,a=this.options.dictionary;let r,o,s;if(this.ended)return!1;for(o=t===~~t?t:!0===t?re:ae,"[object ArrayBuffer]"===ne.call(e)?i.input=new Uint8Array(e):i.input=e,i.next_in=0,i.avail_in=i.input.length;;){for(0===i.avail_out&&(i.output=new Uint8Array(n),i.next_out=0,i.avail_out=n),r=Y.inflate(i,o),r===le&&a&&(r=Y.inflateSetDictionary(i,a),r===oe?r=Y.inflate(i,o):r===fe&&(r=le));i.avail_in>0&&r===se&&i.state.wrap>0&&0!==e[i.next_in];)Y.inflateReset(i),r=Y.inflate(i,o);switch(r){case de:case fe:case le:case ce:return this.onEnd(r),this.ended=!0,!1}if(s=i.avail_out,i.next_out&&(0===i.avail_out||r===se))if("string"===this.options.to){let e=$(i.output,i.next_out),t=i.next_out-e,a=V(i.output,e);i.next_out=t,i.avail_out=n-t,t&&i.output.set(i.output.subarray(e,e+t),0),this.onData(a)}else this.onData(i.output.length===i.next_out?i.output:i.output.subarray(0,i.next_out));if(r!==oe||0!==s){if(r===se)return r=Y.inflateEnd(this.strm),this.onEnd(r),this.ended=!0,!0;if(0===i.avail_in)break}}return!0},he.prototype.onData=function(e){this.chunks.push(e)},he.prototype.onEnd=function(e){e===oe&&("string"===this.options.to?this.result=this.chunks.join(""):this.result=W(this.chunks)),this.chunks=[],this.err=e,this.msg=this.strm.msg};var we=he,be=ue,me=function(e,t){return(t=t||{}).raw=!0,ue(e,t)},ke=ue,_e=h,ge={Inflate:we,inflate:be,inflateRaw:me,ungzip:ke,constants:_e};e.Inflate=we,e.constants=_e,e.default=ge,e.inflate=be,e.inflateRaw=me,e.ungzip=ke,Object.defineProperty(e,"__esModule",{value:!0})}));
+</script>
+<script type="text/plain" id="engine-src">/* BAM Explorer engine: BGZF reader, BAM header/record parsing, RNA-seq statistics,
+   BAI + on-the-fly index, GTF/GFF3/BED annotation and gene counting.
+   Runs inside a Web Worker (or the page as a fallback). Needs global `pako`. */
+'use strict';
+function createEngine(post) {
+  const CHUNK = 4 << 20, WIN = 14;
+  const rd32 = (b, o) => b[o] | b[o + 1] << 8 | b[o + 2] << 16 | b[o + 3] << 24;
+  const rdU32 = (b, o) => (b[o] | b[o + 1] << 8 | b[o + 2] << 16) + b[o + 3] * 16777216;
+  const rd16 = (b, o) => b[o] | b[o + 1] << 8;
+  const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  const tick = () => new Promise(r => setTimeout(r, 0));
+  const normChr = n => {
+    let s = String(n).replace(/^chr/i, '');
+    const l = s.toLowerCase();
+    if (l === 'm' || l === 'mt' || l === 'mito' || l === 'mitochondrion' || l === 'dmel_mitochondrion_genome') return 'MT';
+    return s;
+  };
+
+  class BGZF {
+    constructor(f, coff, uskip) {
+      this.file = f; this.cpos = coff; this.buf = new Uint8Array(1 << 22); this.len = 0; this.rp = 0;
+      this.bu = []; this.bc = []; this.bi = 0; this.uskip = uskip || 0; this.first = true; this.eof = false;
+    }
+    compact() {
+      if (this.rp === 0) return;
+      let k = 0;
+      while (k + 1 < this.bu.length && this.bu[k + 1] <= this.rp) k++;
+      if (k) { this.bu.splice(0, k); this.bc.splice(0, k); }
+      this.buf.copyWithin(0, this.rp, this.len);
+      for (let i = 0; i < this.bu.length; i++) this.bu[i] -= this.rp;
+      this.len -= this.rp; this.rp = 0; this.bi = 0;
+    }
+    append(out, coff) {
+      if (this.len + out.length > this.buf.length) {
+        let n = this.buf.length * 2;
+        while (n < this.len + out.length) n *= 2;
+        const nb = new Uint8Array(n); nb.set(this.buf.subarray(0, this.len)); this.buf = nb;
+      }
+      this.buf.set(out, this.len); this.bu.push(this.len); this.bc.push(coff); this.len += out.length;
+    }
+    async fill() {
+      if (this.cpos >= this.file.size) { this.eof = true; return false; }
+      this.compact();
+      const end = Math.min(this.file.size, this.cpos + CHUNK);
+      const ab = new Uint8Array(await this.file.slice(this.cpos, end).arrayBuffer());
+      let p = 0;
+      const n = ab.length;
+      while (p + 18 <= n) {
+        if (ab[p] !== 31 || ab[p + 1] !== 139 || ab[p + 2] !== 8 || !(ab[p + 3] & 4))
+          throw new Error('Not a BAM file: no BGZF block at byte ' + (this.cpos + p) + '.');
+        const xlen = rd16(ab, p + 10);
+        let bsize = -1;
+        for (let q = p + 12, xe = p + 12 + xlen; q + 4 <= xe;) {
+          const sl = rd16(ab, q + 2);
+          if (ab[q] === 66 && ab[q + 1] === 67 && sl === 2) bsize = rd16(ab, q + 4) + 1;
+          q += 4 + sl;
+        }
+        if (bsize < 0) throw new Error('This is a plain gzip file, not a BGZF-compressed BAM.');
+        if (p + bsize > n) break;
+        const isize = rdU32(ab, p + bsize - 4);
+        if (isize > 0) {
+          let out;
+          try { out = pako.inflateRaw(ab.subarray(p + 12 + xlen, p + bsize - 8)); }
+          catch (e) { throw new Error('Corrupt compressed block at byte ' + (this.cpos + p) + '.'); }
+          if (!out || out.length !== isize) throw new Error('Corrupt compressed block at byte ' + (this.cpos + p) + '.');
+          const at = this.len;
+          this.append(out, this.cpos + p);
+          if (this.first) { this.first = false; this.rp = at + Math.min(this.uskip, out.length); }
+        }
+        p += bsize;
+      }
+      if (p === 0) { this.eof = true; this.truncated = true; return false; }
+      this.cpos += p;
+      return true;
+    }
+    voff(x) {
+      let i = this.bi;
+      if (i >= this.bu.length || this.bu[i] > x) i = 0;
+      while (i + 1 < this.bu.length && this.bu[i + 1] <= x) i++;
+      this.bi = i;
+      return this.bc[i] * 65536 + (x - this.bu[i]);
+    }
+  }
+
+  // ---------------- state ----------------
+  let file = null, H = null, bai = null, ANN = null, lin = null, scanning = false, stopReq = false, lastScan = null;
+
+  async function handle(m) {
+    try {
+      if (m.type === 'ping') return post({ type: 'pong' });
+      if (m.type === 'open') return await openBam(m.file);
+      if (m.type === 'bai') return await loadBai(m.file);
+      if (m.type === 'annot') return await loadAnnot(m.file);
+      if (m.type === 'scan') return await runScan(m.opts || {});
+      if (m.type === 'stop') { stopReq = true; return; }
+      if (m.type === 'region') return await region(m);
+      if (m.type === 'reset') { stopReq = true; ANN = null; file = null; H = null; bai = null; lin = null; lastScan = null; return post({ type: 'resetDone' }); }
+    } catch (e) {
+      if (m.type === 'scan') scanning = false;
+      post({ type: 'error', ctx: m.type, id: m.id, message: (e && e.message) || String(e) });
+    }
+  }
+
+  // ---------------- header ----------------
+  async function openBam(f) {
+    file = f; H = null; bai = null; lin = null; lastScan = null;
+    const r = new BGZF(f, 0, 0);
+    const need = async n => { while (r.len - r.rp < n) if (!await r.fill()) throw new Error('File ended inside the BAM header.'); };
+    await need(8);
+    const b0 = r.buf;
+    if (!(b0[r.rp] === 66 && b0[r.rp + 1] === 65 && b0[r.rp + 2] === 77 && b0[r.rp + 3] === 1))
+      throw new Error('Decompressed data does not start with the BAM magic number. Is this a BAM file (not CRAM or SAM)?');
+    const ltext = rd32(r.buf, r.rp + 4); r.rp += 8;
+    await need(ltext);
+    let text = new TextDecoder().decode(r.buf.subarray(r.rp, r.rp + ltext)).replace(/\0+$/, '');
+    r.rp += ltext;
+    await need(4);
+    const nref = rd32(r.buf, r.rp); r.rp += 4;
+    const refs = [];
+    for (let i = 0; i < nref; i++) {
+      await need(4);
+      const ln = rd32(r.buf, r.rp); r.rp += 4;
+      await need(ln + 4);
+      const name = new TextDecoder().decode(r.buf.subarray(r.rp, r.rp + ln - 1));
+      r.rp += ln;
+      refs.push({ name, len: rd32(r.buf, r.rp) >>> 0 });
+      r.rp += 4;
+    }
+    const dataStart = r.voff(r.rp);
+    // header text
+    const hd = {}, pg = [], rg = [], co = [];
+    for (const line of text.split(/\r?\n/)) {
+      if (!line.startsWith('@')) continue;
+      const f2 = line.split('\t'), tag = f2[0];
+      if (tag === '@CO') { co.push(line.slice(4)); continue; }
+      const o = {};
+      for (const kv of f2.slice(1)) { const i = kv.indexOf(':'); if (i > 0) o[kv.slice(0, i)] = kv.slice(i + 1); }
+      if (tag === '@HD') Object.assign(hd, o); else if (tag === '@PG') pg.push(o); else if (tag === '@RG') rg.push(o);
+    }
+    let eofOk = false;
+    if (f.size >= 28) {
+      const t = new Uint8Array(await f.slice(f.size - 28).arrayBuffer());
+      const E = [31, 139, 8, 4, 0, 0, 0, 0, 0, 255, 6, 0, 66, 67, 2, 0, 27, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+      eofOk = E.every((v, i) => t[i] === v);
+    }
+    H = { refs, dataStart, text, hd, pg, rg, co, eofOk, norm: refs.map(x => normChr(x.name)) };
+    post({ type: 'header', name: f.name, size: f.size, refs, text, hd, pg, rg, co, eofOk, nTextBytes: ltext });
+  }
+
+  // ---------------- BAI ----------------
+  async function loadBai(f) {
+    if (!H) throw new Error('Open a BAM before its index.');
+    const b = new Uint8Array(await f.arrayBuffer());
+    if (!(b[0] === 66 && b[1] === 65 && b[2] === 73 && b[3] === 1)) throw new Error('Not a .bai index (CSI and CRAI indexes are not supported).');
+    const u64 = o => rdU32(b, o) + rdU32(b, o + 4) * 4294967296;
+    const nref = rd32(b, 4);
+    if (nref !== H.refs.length) throw new Error('This index lists ' + nref + ' references but the BAM has ' + H.refs.length + '; they do not belong together.');
+    let p = 8;
+    const refs = [], mapped = [], unmapped = [];
+    for (let i = 0; i < nref; i++) {
+      const nbin = rd32(b, p); p += 4;
+      const bins = new Map();
+      let mp = -1, um = -1;
+      for (let j = 0; j < nbin; j++) {
+        const bin = rdU32(b, p), nch = rd32(b, p + 4); p += 8;
+        if (bin === 37450) { if (nch >= 2) { mp = u64(p + 16); um = u64(p + 24); } p += 16 * nch; continue; }
+        const ch = new Float64Array(nch * 2);
+        for (let k = 0; k < nch; k++) { ch[2 * k] = u64(p); ch[2 * k + 1] = u64(p + 8); p += 16; }
+        bins.set(bin, ch);
+      }
+      const nintv = rd32(b, p); p += 4;
+      const li = new Float64Array(nintv);
+      for (let k = 0; k < nintv; k++) { li[k] = u64(p); p += 8; }
+      refs.push({ bins, lin: li });
+      mapped.push(mp); unmapped.push(um);
+    }
+    const nNoCoor = p + 8 <= b.length ? u64(p) : -1;
+    bai = refs;
+    post({ type: 'bai', name: f.name, mapped, unmapped, nNoCoor });
+  }
+  function reg2bins(beg, end) {
+    const L = [0];
+    end -= 1;
+    for (let k = 1 + (beg >> 26); k <= 1 + (end >> 26); k++) L.push(k);
+    for (let k = 9 + (beg >> 23); k <= 9 + (end >> 23); k++) L.push(k);
+    for (let k = 73 + (beg >> 20); k <= 73 + (end >> 20); k++) L.push(k);
+    for (let k = 585 + (beg >> 17); k <= 585 + (end >> 17); k++) L.push(k);
+    for (let k = 4681 + (beg >> 14); k <= 4681 + (end >> 14); k++) L.push(k);
+    return L;
+  }
+  function startOffset(refID, beg, end) {
+    if (bai) {
+      const R = bai[refID];
+      if (!R) return -1;
+      const w = Math.min(beg >> WIN, R.lin.length - 1);
+      let minLin = 0;
+      for (let k = w; k >= 0; k--) if (R.lin[k] > 0) { minLin = R.lin[k]; break; }
+      let best = Infinity;
+      for (const bin of reg2bins(beg, end)) {
+        const ch = R.bins.get(bin);
+        if (!ch) continue;
+        for (let k = 0; k < ch.length; k += 2) if (ch[k + 1] > minLin) best = Math.min(best, Math.max(ch[k], minLin));
+      }
+      return best === Infinity ? -1 : best;
+    }
+    if (lin && lin[refID]) {
+      const L = lin[refID], w1 = Math.min((end - 1) >> WIN, L.length - 1);
+      for (let w = beg >> WIN; w <= w1; w++) if (L[w] >= 0) return L[w];
+      return -1;
+    }
+    return null;
+  }
+
+  // ---------------- annotation ----------------
+  async function* textLines(f) {
+    const gz = /\.gz$/i.test(f.name);
+    const dec = new TextDecoder();
+    let rest = '', inf = null, pending = [];
+    if (gz) { inf = new pako.Inflate(); inf.onData = c => pending.push(dec.decode(c, { stream: true })); }
+    for (let pos = 0; pos < f.size; pos += CHUNK) {
+      const chunk = new Uint8Array(await f.slice(pos, Math.min(f.size, pos + CHUNK)).arrayBuffer());
+      let s;
+      if (gz) {
+        inf.push(chunk, pos + CHUNK >= f.size);
+        if (inf.err) throw new Error('Could not decompress ' + f.name + ': ' + inf.msg);
+        s = pending.join(''); pending = [];
+      } else s = dec.decode(chunk, { stream: true });
+      s = rest + s;
+      const lines = s.split('\n');
+      rest = lines.pop();
+      yield [lines, pos / f.size];
+    }
+    if (rest) yield [[rest], 1];
+  }
+  function attrGtf(s, k) {
+    let i = s.indexOf(k + ' "');
+    while (i > 0 && s[i - 1] !== ' ' && s[i - 1] !== ';' && s[i - 1] !== '\t') i = s.indexOf(k + ' "', i + 1);
+    if (i < 0) return null;
+    const a = i + k.length + 2;
+    return s.slice(a, s.indexOf('"', a));
+  }
+  function attrGff(s, k) {
+    let i = s.startsWith(k + '=') ? 0 : s.indexOf(';' + k + '=');
+    if (i < 0) return null;
+    if (i > 0 || s[0] === ';') i += 1;
+    const a = i + k.length + 1;
+    let e = s.indexOf(';', a);
+    if (e < 0) e = s.length;
+    try { return decodeURIComponent(s.slice(a, e)); } catch (_) { return s.slice(a, e); }
+  }
+  async function loadAnnot(f) {
+    const t0 = now();
+    const lower = f.name.toLowerCase().replace(/\.gz$/, '');
+    let fmt = /\.bed\d*$/.test(lower) ? 'bed' : /\.gff3?$/.test(lower) ? 'gff' : /\.gtf$/.test(lower) ? 'gtf' : null;
+    const chrIdx = new Map(), chrNames = [];
+    const gIdx = new Map(), G = { id: [], name: [], type: [], chr: [], strand: [] };
+    const txIdx = new Map(), txGene = [];
+    const eC = [], eS = [], eE = [], eG = [], eT = [];
+    const gffFeat = new Map(), gffExonParent = [];
+    let nLines = 0, lastPost = 0;
+    const chrOf = n => { const k = normChr(n); let i = chrIdx.get(k); if (i === undefined) { i = chrNames.length; chrIdx.set(k, i); chrNames.push(k); } return i; };
+    const geneOf = (id, name, type, c, st) => {
+      let g = gIdx.get(id);
+      if (g === undefined) { g = G.id.length; gIdx.set(id, g); G.id.push(id); G.name.push(name || id); G.type.push(type || ''); G.chr.push(c); G.strand.push(st); }
+      return g;
+    };
+    const txOf = (id, g) => { let t = txIdx.get(id); if (t === undefined) { t = txGene.length; txIdx.set(id, t); txGene.push(g); } return t; };
+    const stCode = s => (s === '+' ? 0 : s === '-' ? 1 : 2);
+    for await (const [lines, frac] of textLines(f)) {
+      for (const line of lines) {
+        if (!line || line[0] === '#' || line.startsWith('track') || line.startsWith('browser')) continue;
+        const c = line.split('\t');
+        if (!fmt) fmt = c.length >= 9 && /^\d+$/.test(c[3]) && /^\d+$/.test(c[4]) ? (c[8].includes('="') || !c[8].includes('"') ? 'gff' : 'gtf') : 'bed';
+        nLines++;
+        if (fmt === 'gtf') {
+          if (c[2] !== 'exon' || c.length < 9) continue;
+          const a = c[8], gid = attrGtf(a, 'gene_id');
+          if (!gid) continue;
+          const ci = chrOf(c[0]);
+          const g = geneOf(gid, attrGtf(a, 'gene_name') || attrGtf(a, 'gene') || gid, attrGtf(a, 'gene_type') || attrGtf(a, 'gene_biotype') || '', ci, stCode(c[6]));
+          eC.push(ci); eS.push(+c[3] - 1); eE.push(+c[4]); eG.push(g); eT.push(txOf(attrGtf(a, 'transcript_id') || gid, g));
+        } else if (fmt === 'gff') {
+          if (c.length < 9) continue;
+          const a = c[8], ty = c[2], id = attrGff(a, 'ID'), par = attrGff(a, 'Parent');
+          if (ty === 'exon') {
+            if (!par) continue;
+            gffExonParent.push(par.split(',')[0]);
+            eC.push(chrOf(c[0])); eS.push(+c[3] - 1); eE.push(+c[4]); eG.push(stCode(c[6])); eT.push(-1);
+          } else if (id && ty !== 'CDS' && !/UTR|codon|intron/i.test(ty)) {
+            gffFeat.set(id, { p: par ? par.split(',')[0] : null, name: attrGff(a, 'Name') || attrGff(a, 'gene_name'), gid: attrGff(a, 'gene_id'),
+              bt: attrGff(a, 'biotype') || attrGff(a, 'gene_biotype') || attrGff(a, 'gene_type') || '' });
+          }
+        } else {
+          if (c.length < 3 || !/^\d+$/.test(c[1])) continue;
+          const ci = chrOf(c[0]), s = +c[1], e = +c[2], nm = c[3] || (c[0] + ':' + (s + 1) + '-' + e);
+          const g = geneOf(nm, nm, '', ci, stCode(c[5] || '.'));
+          const t = txOf(nm + '#' + nLines, g);
+          const nb = +c[9];
+          if (nb > 0 && c[10] && c[11]) {
+            const sz = c[10].split(','), st = c[11].split(',');
+            for (let k = 0; k < nb; k++) { eC.push(ci); eS.push(s + +st[k]); eE.push(s + +st[k] + +sz[k]); eG.push(g); eT.push(t); }
+          } else { eC.push(ci); eS.push(s); eE.push(e); eG.push(g); eT.push(t); }
+        }
+      }
+      if (now() - lastPost > 300) { lastPost = now(); post({ type: 'annotProgress', frac, lines: nLines }); await tick(); }
+    }
+    if (fmt === 'gff') {
+      for (let i = 0; i < gffExonParent.length; i++) {
+        let tx = gffExonParent[i], gene = tx, guard = 0;
+        while (gffFeat.has(gene) && gffFeat.get(gene).p && guard++ < 5) gene = gffFeat.get(gene).p;
+        if (gene === tx && gffFeat.has(tx) && gffFeat.get(tx).p) gene = gffFeat.get(tx).p;
+        const gf = gffFeat.get(gene) || {}, tf = gffFeat.get(tx) || {};
+        const gid = gf.gid || tf.gid || gene.replace(/^gene:/, '');
+        const g = geneOf(gid, gf.name || tf.name || gid, gf.bt || tf.bt || '', eC[i], eG[i]);
+        eG[i] = g; eT[i] = txOf(tx, g);
+      }
+    }
+    const nEx = eS.length;
+    if (!nEx) throw new Error('No exons found in ' + f.name + '. Expected a GTF/GFF3 with "exon" features, or a BED file.');
+    // order exons by gene, then start
+    const ord = new Int32Array(nEx); for (let i = 0; i < nEx; i++) ord[i] = i;
+    ord.sort((x, y) => eG[x] - eG[y] || eS[x] - eS[y]);
+    const nG = G.id.length;
+    const gS = new Int32Array(nG), gE = new Int32Array(nG), gLen = new Int32Array(nG);
+    const uS = [], uE = [], uG = [];
+    const gU0 = new Int32Array(nG + 1);
+    for (let k = 0; k < nEx;) {
+      const g = eG[ord[k]];
+      gU0[g] = uS.length;
+      let cs = eS[ord[k]], ce = eE[ord[k]], len = 0;
+      gS[g] = cs;
+      for (k++; k < nEx && eG[ord[k]] === g; k++) {
+        const s = eS[ord[k]], e = eE[ord[k]];
+        if (s <= ce) { if (e > ce) ce = e; } else { uS.push(cs); uE.push(ce); uG.push(g); len += ce - cs; cs = s; ce = e; }
+      }
+      uS.push(cs); uE.push(ce); uG.push(g); len += ce - cs;
+      gE[g] = ce; gLen[g] = len;
+    }
+    for (let g = 0; g < nG; g++) {
+      // gene end must cover the max end over its merged exons (already, since merged sorted by start)
+      const a = gU0[g];
+      let mx = gE[g];
+      for (let i = a; i < uS.length && uG[i] === g; i++) if (uE[i] > mx) mx = uE[i];
+      gE[g] = mx;
+    }
+    // introns from transcripts
+    const tOrd = new Int32Array(nEx); for (let i = 0; i < nEx; i++) tOrd[i] = i;
+    tOrd.sort((x, y) => eT[x] - eT[y] || eS[x] - eS[y]);
+    const introns = new Map();
+    for (let k = 1; k < nEx; k++) {
+      const a = tOrd[k - 1], b2 = tOrd[k];
+      if (eT[a] === eT[b2] && eS[b2] > eE[a]) introns.set(eC[a] + ':' + eE[a] + ':' + eS[b2], G.strand[eG[a]]);
+    }
+    // bin indexes per chromosome
+    const nC = chrNames.length;
+    const exBins = Array.from({ length: nC }, () => []), gBins = Array.from({ length: nC }, () => []);
+    const addBin = (bins, s, e, i) => { for (let w = s >> WIN, w1 = Math.max(s, e - 1) >> WIN; w <= w1; w++) (bins[w] || (bins[w] = [])).push(i); };
+    const UX = { s: Int32Array.from(uS), e: Int32Array.from(uE), g: Int32Array.from(uG) };
+    for (let i = 0; i < UX.s.length; i++) addBin(exBins[G.chr[UX.g[i]]], UX.s[i], UX.e[i], i);
+    for (let g = 0; g < nG; g++) addBin(gBins[G.chr[g]], gS[g], gE[g], g);
+    ANN = { name: f.name, fmt, chrIdx, chrNames, G, gS, gE, gLen, gStrand: Int8Array.from(G.strand), UX, gU0, exBins, gBins, introns, nTx: txGene.length };
+    const typeCounts = {};
+    for (const t of G.type) typeCounts[t || 'unspecified'] = (typeCounts[t || 'unspecified'] || 0) + 1;
+    post({
+      type: 'annot', name: f.name, fmt, nGenes: nG, nTx: txGene.length, nExons: nEx, nIntrons: introns.size, chroms: chrNames,
+      genes: { id: G.id, name: G.name, type: G.type, chr: G.chr.map(i => chrNames[i]), strand: G.strand, start: Array.from(gS), end: Array.from(gE), len: Array.from(gLen) },
+      typeCounts, ms: Math.round(now() - t0)
+    });
+  }
+
+  // ---------------- scan ----------------
+  function niceBin(total, target) {
+    const raw = total / target;
+    for (const v of [1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5, 2e5, 5e5, 1e6, 2e6, 5e6, 1e7]) if (v >= raw) return v;
+    return 1e7;
+  }
+  async function runScan(opts) {
+    if (!H) throw new Error('No BAM loaded.');
+    if (scanning) return;
+    const A = ANN;
+    scanning = true; stopReq = false;
+    const maxRec = opts.maxRecords > 0 ? opts.maxRecords : Infinity;
+    const uniqMapq = opts.uniqMapq ?? 10, skipDup = !!opts.skipDup, qStride = opts.qStride || 8;
+    const refs = H.refs, nR = refs.length;
+    const genomeLen = refs.reduce((s, r) => s + r.len, 0) || 1;
+    const gbinSize = niceBin(genomeLen, 4000);
+    const S = {
+      total: 0, primary: 0, secondary: 0, supplementary: 0, dup: 0, primaryDup: 0, mapped: 0, primaryMapped: 0, qcfail: 0,
+      paired: 0, read1: 0, read2: 0, proper: 0, bothMapped: 0, singletons: 0, diffChr: 0, diffChrQ5: 0,
+      pm: 0, uniq: 0, multi: 0, nhMissing: 0, spliced: 0, splicedUniq: 0, softclipReads: 0, indelReads: 0,
+      alnBases: 0, insBases: 0, delBases: 0, softBases: 0, nmSum: 0, nmReads: 0, fwd: 0, rev: 0, uniqPM: 0,
+      mapqHist: new Float64Array(256), nhHist: new Float64Array(22), lenHist: new Float64Array(1002), lenHist100: new Float64Array(502),
+      nNHist: new Float64Array(11), intronHist: new Float64Array(101), nmHist: new Float64Array(22), tlenHist: new Float64Array(202),
+      qSum: new Float64Array(500), qN: new Float64Array(500), meanQHist: new Float64Array(42), gcHist: new Float64Array(101), qSampled: 0,
+      refReads: new Float64Array(nR), refUniq: new Float64Array(nR), gbins: refs.map(r => new Float32Array(Math.max(1, Math.ceil(r.len / gbinSize)))),
+      lenMax: 0, sorted: true, lastRef: -1, lastPos: -1, seenNoRef: false
+    };
+    // junctions
+    const jMap = refs.map(() => new Map());
+    const jR = [], jS = [], jE = [], jN = [], jU = [], jP = [], jM = [];
+    // index built while scanning (sorted files)
+    let L = refs.map(r => new Float64Array(Math.max(1, Math.ceil(r.len / 16384) + 1)).fill(-1));
+    // annotation
+    const useA = !!A;
+    let refToA = null, cnt0, cnt1, cnt2;
+    const ga = { assigned: [0, 0, 0], noFeature: [0, 0, 0], ambiguous: [0, 0, 0], multi: 0, unmapped: 0, dup: 0, exonic: 0, intronic: 0, intergenic: 0, otherChr: 0, strSense: 0, strAnti: 0, fragments: 0 };
+    if (useA) {
+      refToA = H.norm.map(n => (A.chrIdx.has(n) ? A.chrIdx.get(n) : -1));
+      const nG = A.G.id.length;
+      cnt0 = new Float64Array(nG); cnt1 = new Float64Array(nG); cnt2 = new Float64Array(nG);
+    }
+    const hits = new Int32Array(256);
+    const blk = new Int32Array(2048);
+
+    const r = new BGZF(file, Math.floor(H.dataStart / 65536), H.dataStart % 65536);
+    const c0 = r.cpos, t0 = now();
+    let lastPost = t0, lastTick = t0, partial = false;
+
+    while (true) {
+      if (stopReq) { partial = true; break; }
+      if (S.total >= maxRec) { partial = r.cpos < file.size; break; }
+      const avail = r.len - r.rp;
+      if (avail < 4 || avail < 4 + rd32(r.buf, r.rp)) {
+        if (!await r.fill()) break;
+        const t = now();
+        if (t - lastPost > 250) {
+          lastPost = t;
+          post({ type: 'progress', done: r.cpos - c0, total: file.size - c0, records: S.total, mapped: S.primaryMapped, primary: S.primary, uniq: S.uniq, spliced: S.spliced, ms: t - t0 });
+        }
+        if (t - lastTick > 200) { lastTick = t; await tick(); }
+        continue;
+      }
+      const b = r.buf, o = r.rp, bs = rd32(b, o), recEnd = o + 4 + bs;
+      r.rp = recEnd;
+      const refID = rd32(b, o + 4), pos = rd32(b, o + 8), lrn = b[o + 12], mapq = b[o + 13], ncig = rd16(b, o + 16),
+        flag = rd16(b, o + 18), lseq = rd32(b, o + 20), nref = rd32(b, o + 24), tlen = rd32(b, o + 32);
+      const cigO = o + 36 + lrn, seqO = cigO + 4 * ncig, qualO = seqO + ((lseq + 1) >> 1), tagO = qualO + lseq;
+      const unm = flag & 4, sec = flag & 0x100, sup = flag & 0x800, dup = flag & 0x400, qcf = flag & 0x200, prd = flag & 1;
+      S.total++;
+      if (qcf) S.qcfail++;
+      if (!unm) S.mapped++;
+      if (dup) S.dup++;
+      if (sec) S.secondary++;
+      else if (sup) S.supplementary++;
+      else {
+        S.primary++;
+        if (dup) S.primaryDup++;
+        if (!unm) S.primaryMapped++;
+        if (prd) {
+          S.paired++;
+          if (flag & 0x40) S.read1++;
+          if (flag & 0x80) S.read2++;
+          if ((flag & 2) && !unm) S.proper++;
+          if (!unm && !(flag & 8)) { S.bothMapped++; if (nref !== refID) { S.diffChr++; if (mapq >= 5) S.diffChrQ5++; } }
+          if (!unm && (flag & 8)) S.singletons++;
+        }
+      }
+      // reference end + sortedness + index
+      let refEnd = pos + 1, nb = 0;
+      if (refID >= 0 && !unm) {
+        let p = pos, bstart = pos;
+        for (let k = 0; k < ncig; k++) {
+          const v = rdU32(b, cigO + 4 * k), op = v & 15, ln = v >>> 4;
+          if (op === 0 || op === 7 || op === 8 || op === 2) p += ln;
+          else if (op === 3) { if (p > bstart && nb < 1022) { blk[2 * nb] = bstart; blk[2 * nb + 1] = p; nb++; } p += ln; bstart = p; }
+        }
+        if (p > bstart && nb < 1023) { blk[2 * nb] = bstart; blk[2 * nb + 1] = p; nb++; }
+        refEnd = p > pos ? p : pos + 1;
+      }
+      if (S.sorted) {
+        if (refID >= 0) {
+          if (S.seenNoRef || refID < S.lastRef || (refID === S.lastRef && pos < S.lastPos)) { S.sorted = false; L = null; }
+          else { S.lastRef = refID; S.lastPos = pos; }
+        } else S.seenNoRef = true;
+      }
+      if (L && refID >= 0 && pos >= 0) {
+        const LR = L[refID], w1 = Math.min((refEnd - 1) >> WIN, LR.length - 1);
+        let vo = -1;
+        for (let w = pos >> WIN; w <= w1; w++) if (LR[w] < 0) { if (vo < 0) vo = r.voff(o); LR[w] = vo; }
+      }
+      // fragment-level unmapped accounting for gene counting
+      if (useA && !sec && !sup && unm && !qcf && (!prd || ((flag & 0x40) && (flag & 8)))) { ga.unmapped++; ga.fragments++; }
+      if (sec || sup || unm || qcf || refID < 0) continue;
+
+      // ---------- primary, mapped, QC-pass ----------
+      S.pm++;
+      let NH = -1, XS = 0, NM = -1, TS = 0;
+      for (let p = tagO; p + 3 <= recEnd;) {
+        const t1 = b[p], t2 = b[p + 1], ty = b[p + 2];
+        p += 3;
+        let iv = 0, sz;
+        switch (ty) {
+          case 65: iv = b[p]; sz = 1; break; // A
+          case 99: iv = (b[p] << 24) >> 24; sz = 1; break;
+          case 67: iv = b[p]; sz = 1; break;
+          case 115: iv = (rd16(b, p) << 16) >> 16; sz = 2; break;
+          case 83: iv = rd16(b, p); sz = 2; break;
+          case 105: iv = rd32(b, p); sz = 4; break;
+          case 73: iv = rdU32(b, p); sz = 4; break;
+          case 102: sz = 4; break;
+          case 90: case 72: { let q = p; while (q < recEnd && b[q] !== 0) q++; sz = q - p + 1; break; }
+          case 66: { const st = b[p], n = rdU32(b, p + 1), es = st === 99 || st === 67 ? 1 : st === 115 || st === 83 ? 2 : 4; sz = 5 + n * es; break; }
+          default: sz = recEnd; // unknown type: stop parsing tags
+        }
+        if (t1 === 78 && t2 === 72 && ty !== 90 && ty !== 66 && ty !== 102) NH = iv;
+        else if (t1 === 78 && t2 === 77 && ty !== 90 && ty !== 66 && ty !== 102) NM = iv;
+        else if (t1 === 88 && t2 === 83 && ty === 65) XS = iv === 43 ? 1 : iv === 45 ? 2 : 0;
+        else if (t1 === 116 && t2 === 115 && ty === 65) TS = iv === 43 ? 1 : iv === 45 ? 2 : 0;
+        p += sz;
+      }
+      const rev = flag & 16;
+      if (!XS && TS) XS = (TS === 1) === !rev ? 1 : 2;
+      const uniq = NH >= 0 ? NH === 1 : mapq >= uniqMapq;
+      if (uniq) S.uniq++; else S.multi++;
+      if (NH >= 0) S.nhHist[Math.min(21, NH)]++; else S.nhMissing++;
+      S.mapqHist[mapq]++;
+      S.refReads[refID]++;
+      if (uniq) S.refUniq[refID]++;
+      S.gbins[refID][Math.min(S.gbins[refID].length - 1, Math.floor(pos / gbinSize))]++;
+      if (rev) S.rev++; else S.fwd++;
+      // CIGAR stats
+      let qlen = 0, nN = 0, sc = 0, ind = 0, p = pos;
+      for (let k = 0; k < ncig; k++) {
+        const v = rdU32(b, cigO + 4 * k), op = v & 15, ln = v >>> 4;
+        if (op === 0 || op === 7 || op === 8) { S.alnBases += ln; qlen += ln; p += ln; }
+        else if (op === 1) { S.insBases += ln; qlen += ln; ind = 1; }
+        else if (op === 2) { S.delBases += ln; p += ln; ind = 1; }
+        else if (op === 3) {
+          nN++;
+          S.intronHist[Math.max(0, Math.min(100, Math.floor((Math.log10(Math.max(ln, 1)) - 1) * 20)))]++;
+          const key = p * 4194304 + Math.min(ln, 4194303);
+          let ji = jMap[refID].get(key);
+          if (ji === undefined) { ji = jN.length; jMap[refID].set(key, ji); jR.push(refID); jS.push(p); jE.push(p + ln); jN.push(0); jU.push(0); jP.push(0); jM.push(0); }
+          jN[ji]++;
+          if (uniq) jU[ji]++;
+          if (XS === 1) jP[ji]++; else if (XS === 2) jM[ji]++;
+          p += ln;
+        } else if (op === 4) { S.softBases += ln; qlen += ln; sc = 1; }
+      }
+      const rl = lseq > 0 ? lseq : qlen;
+      S.lenHist[Math.min(1001, rl)]++;
+      S.lenHist100[Math.min(501, Math.floor(rl / 100))]++;
+      if (rl > S.lenMax) S.lenMax = rl;
+      S.nNHist[Math.min(10, nN)]++;
+      if (nN) { S.spliced++; if (uniq) S.splicedUniq++; }
+      if (sc) S.softclipReads++;
+      if (ind) S.indelReads++;
+      if (NM >= 0) { S.nmSum += NM; S.nmReads++; S.nmHist[Math.min(21, NM)]++; }
+      if (prd && (flag & 2) && (flag & 0x40) && tlen !== 0 && !(flag & 8)) S.tlenHist[Math.min(201, Math.floor(Math.abs(tlen) / 10))]++;
+      // sampled base quality / GC
+      if ((S.pm % qStride) === 0 && lseq > 0 && b[qualO] !== 255) {
+        S.qSampled++;
+        let qs = 0, gc = 0, nn = 0;
+        for (let i = 0; i < lseq; i++) {
+          const q = b[qualO + i];
+          qs += q;
+          const cyc = rev ? lseq - 1 - i : i;
+          if (cyc < 500) { S.qSum[cyc] += q; S.qN[cyc]++; }
+          const by = b[seqO + (i >> 1)], nib = (i & 1) ? by & 15 : by >> 4;
+          if (nib === 2 || nib === 4) gc++; else if (nib === 15) nn++;
+        }
+        S.meanQHist[Math.min(41, Math.round(qs / lseq))]++;
+        if (lseq > nn) S.gcHist[Math.round(100 * gc / (lseq - nn))]++;
+      }
+      // ---------- gene assignment (fragment level) ----------
+      if (useA && (!prd || (flag & 0x40) || ((flag & 0x80) && (flag & 8)))) {
+        ga.fragments++;
+        if (dup && skipDup) { ga.dup++; continue; }
+        if (!uniq) { ga.multi++; continue; }
+        const ci = refToA[refID];
+        if (ci < 0) { ga.noFeature[0]++; ga.noFeature[1]++; ga.noFeature[2]++; ga.otherChr++; continue; }
+        const fs = (rev ? 1 : 0) ^ ((flag & 0x80) && prd ? 1 : 0);
+        const bins = A.exBins[ci], UX = A.UX;
+        let nh = 0;
+        for (let k = 0; k < nb; k++) {
+          const a = blk[2 * k], e = blk[2 * k + 1];
+          for (let w = a >> WIN, w1 = (e - 1) >> WIN; w <= w1; w++) {
+            const lst = bins[w];
+            if (!lst) continue;
+            for (let j = 0; j < lst.length; j++) {
+              const x = lst[j];
+              if (UX.s[x] < e && UX.e[x] > a) {
+                const g = UX.g[x];
+                let seen = false;
+                for (let z = 0; z < nh; z++) if (hits[z] === g) { seen = true; break; }
+                if (!seen && nh < 256) hits[nh++] = g;
+              }
+            }
+          }
+        }
+        if (nh === 0) {
+          ga.noFeature[0]++; ga.noFeature[1]++; ga.noFeature[2]++;
+          const gb = A.gBins[ci];
+          let inGene = false;
+          for (let w = pos >> WIN, w1 = (refEnd - 1) >> WIN; w <= w1 && !inGene; w++) {
+            const lst = gb[w];
+            if (!lst) continue;
+            for (let j = 0; j < lst.length; j++) { const g = lst[j]; if (A.gS[g] < refEnd && A.gE[g] > pos) { inGene = true; break; } }
+          }
+          if (inGene) ga.intronic++; else ga.intergenic++;
+          continue;
+        }
+        ga.exonic++;
+        if (nh === 1) { ga.assigned[0]++; cnt0[hits[0]]++; } else ga.ambiguous[0]++;
+        let ns = 0, na = 0, gs = -1, gaI = -1, s0 = A.gStrand[hits[0]], same = true;
+        for (let z = 0; z < nh; z++) {
+          const st = A.gStrand[hits[z]];
+          if (st !== s0) same = false;
+          if (st === 2 || st === fs) { ns++; gs = hits[z]; }
+          if (st === 2 || st !== fs) { na++; gaI = hits[z]; }
+        }
+        if (ns === 1) { ga.assigned[1]++; cnt1[gs]++; } else if (ns === 0) ga.noFeature[1]++; else ga.ambiguous[1]++;
+        if (na === 1) { ga.assigned[2]++; cnt2[gaI]++; } else if (na === 0) ga.noFeature[2]++; else ga.ambiguous[2]++;
+        if (same && s0 !== 2) { if (s0 === fs) ga.strSense++; else ga.strAnti++; }
+      }
+    }
+    scanning = false;
+    if (L) lin = L;
+    const ms = now() - t0;
+    // ---------- finalize ----------
+    const nJ = jN.length;
+    const jo = new Int32Array(nJ); for (let i = 0; i < nJ; i++) jo[i] = i;
+    jo.sort((x, y) => jN[y] - jN[x]);
+    const TOP = Math.min(nJ, 5000);
+    const junc = { ref: [], s: [], e: [], n: [], u: [], strand: [], ann: [] };
+    let jAnnD = 0, jAnnR = 0, jReads = 0;
+    const jStrand = [0, 0, 0];
+    const jCountHist = [0, 0, 0, 0, 0, 0, 0]; // 1,2,3-4,5-9,10-49,50-99,100+
+    for (let i = 0; i < nJ; i++) {
+      const n = jN[i];
+      jReads += n;
+      let stI = jP[i] > jM[i] ? 0 : jM[i] > jP[i] ? 1 : 2;
+      if (stI === 2 && useA) { const ci = refToA[jR[i]]; const v = ci >= 0 ? A.introns.get(ci + ':' + jS[i] + ':' + jE[i]) : undefined; if (v === 0 || v === 1) stI = v; }
+      jStrand[stI] += n;
+      jCountHist[n === 1 ? 0 : n === 2 ? 1 : n < 5 ? 2 : n < 10 ? 3 : n < 50 ? 4 : n < 100 ? 5 : 6]++;
+      if (useA) {
+        const ci = refToA[jR[i]];
+        if (ci >= 0 && A.introns.has(ci + ':' + jS[i] + ':' + jE[i])) { jAnnD++; jAnnR += n; }
+      }
+    }
+    for (let k = 0; k < TOP; k++) {
+      const i = jo[k];
+      junc.ref.push(jR[i]); junc.s.push(jS[i]); junc.e.push(jE[i]); junc.n.push(jN[i]); junc.u.push(jU[i]);
+      let st = jP[i] > jM[i] ? '+' : jM[i] > jP[i] ? '-' : '';
+      let ann = null;
+      if (useA) {
+        const ci = refToA[jR[i]];
+        const v = ci >= 0 ? A.introns.get(ci + ':' + jS[i] + ':' + jE[i]) : undefined;
+        ann = v !== undefined;
+        if (!st && ann) st = v === 0 ? '+' : v === 1 ? '-' : '';
+      }
+      junc.strand.push(st); junc.ann.push(ann);
+    }
+    const res = {
+      type: 'result', partial, ms, bytesRead: r.cpos - c0, bytesTotal: file.size - c0, opts: { uniqMapq, skipDup, qStride, maxRecords: opts.maxRecords || 0 },
+      flag: { total: S.total, primary: S.primary, secondary: S.secondary, supplementary: S.supplementary, dup: S.dup, primaryDup: S.primaryDup, mapped: S.mapped,
+        primaryMapped: S.primaryMapped, qcfail: S.qcfail, paired: S.paired, read1: S.read1, read2: S.read2, proper: S.proper, bothMapped: S.bothMapped,
+        singletons: S.singletons, diffChr: S.diffChr, diffChrQ5: S.diffChrQ5 },
+      pm: S.pm, uniq: S.uniq, multi: S.multi, nhMissing: S.nhMissing, spliced: S.spliced, splicedUniq: S.splicedUniq, softclipReads: S.softclipReads, indelReads: S.indelReads,
+      alnBases: S.alnBases, insBases: S.insBases, delBases: S.delBases, softBases: S.softBases, nmSum: S.nmSum, nmReads: S.nmReads, fwd: S.fwd, rev: S.rev,
+      mapqHist: Array.from(S.mapqHist), nhHist: Array.from(S.nhHist), lenHist: Array.from(S.lenHist), lenHist100: Array.from(S.lenHist100), lenMax: S.lenMax,
+      nNHist: Array.from(S.nNHist), intronHist: Array.from(S.intronHist), nmHist: Array.from(S.nmHist), tlenHist: Array.from(S.tlenHist),
+      qMean: Array.from(S.qSum, (v, i) => (S.qN[i] ? v / S.qN[i] : null)), meanQHist: Array.from(S.meanQHist), gcHist: Array.from(S.gcHist), qSampled: S.qSampled, qStride,
+      refReads: Array.from(S.refReads), refUniq: Array.from(S.refUniq), gbinSize, gbins: S.gbins.map(a => Array.from(a)),
+      sorted: S.sorted && S.total > 0, indexed: !!(lin || bai),
+      junc, nJunctions: nJ, jReads, jCountHist, jAnnD, jAnnR, jStrand,
+      annot: useA ? { name: A.name, nGenes: A.G.id.length, matchedRefs: refToA.filter(x => x >= 0).length, ga, counts: [Array.from(cnt0), Array.from(cnt1), Array.from(cnt2)] } : null
+    };
+    lastScan = res;
+    post(res);
+  }
+
+  // ---------------- region query ----------------
+  async function region(m) {
+    if (!H) throw new Error('No BAM loaded.');
+    const A = ANN, tdec = new TextDecoder();
+    const refID = m.refID, beg = Math.max(0, m.start), end = Math.min(H.refs[refID].len, m.end);
+    const width = end - beg;
+    const so = startOffset(refID, beg, end);
+    if (so === null) throw new Error('Region browsing needs a coordinate-sorted BAM plus its .bai index, or a completed scan of a sorted BAM.');
+    const binSize = Math.max(1, Math.ceil(width / 3000));
+    const nbin = Math.ceil(width / binSize);
+    const cov = new Float64Array(nbin + 1);
+    const covPlus = new Float64Array(nbin + 1);
+    const wantReads = width <= (m.maxReadWidth || 60000);
+    const cap = m.maxReads || 4000;
+    const reads = [];
+    const jm = new Map();
+    let n = 0, scanned = 0, seen = 0, truncated = false;
+    const skipDup = !!m.skipDup;
+    if (so >= 0) {
+      const r = new BGZF(file, Math.floor(so / 65536), so % 65536);
+      const blk = [];
+      outer: while (true) {
+        const avail = r.len - r.rp;
+        if (avail < 4 || avail < 4 + rd32(r.buf, r.rp)) { if (!await r.fill()) break; continue; }
+        const b = r.buf, o = r.rp, bs = rd32(b, o), recEnd = o + 4 + bs;
+        r.rp = recEnd;
+        const rid = rd32(b, o + 4), pos = rd32(b, o + 8);
+        if (rid !== refID) { if (rid < 0 || rid > refID) break; continue; }
+        if (pos >= end) break;
+        if (++scanned > 3e6) { truncated = true; break outer; }
+        const flag = rd16(b, o + 18);
+        if (flag & 0xB04) continue; // unmapped, secondary, qcfail, supplementary
+        if (skipDup && (flag & 0x400)) continue;
+        const lrn = b[o + 12], mapq = b[o + 13], ncig = rd16(b, o + 16), cigO = o + 36 + lrn;
+        blk.length = 0;
+        let p = pos, bstart = pos, cig = '';
+        const juncs = [];
+        for (let k = 0; k < ncig; k++) {
+          const v = rdU32(b, cigO + 4 * k), op = v & 15, ln = v >>> 4;
+          if (wantReads) cig += ln + 'MIDNSHP=X'[op];
+          if (op === 0 || op === 7 || op === 8) p += ln;
+          else if (op === 2) { if (p > bstart) blk.push(bstart, p); p += ln; bstart = p; }
+          else if (op === 3) { if (p > bstart) blk.push(bstart, p); juncs.push(p, p + ln); p += ln; bstart = p; }
+        }
+        if (p > bstart) blk.push(bstart, p);
+        if (p <= beg) continue;
+        n++;
+        // tags
+        const lseq = rd32(b, o + 20), tagO = cigO + 4 * ncig + ((lseq + 1) >> 1) + lseq;
+        let XS = 0, NH = -1;
+        for (let q = tagO; q + 3 <= recEnd;) {
+          const t1 = b[q], t2 = b[q + 1], ty = b[q + 2];
+          q += 3;
+          let iv = 0, sz;
+          if (ty === 65 || ty === 99 || ty === 67) { iv = b[q]; sz = 1; }
+          else if (ty === 115 || ty === 83) { iv = rd16(b, q); sz = 2; }
+          else if (ty === 105 || ty === 73) { iv = rd32(b, q); sz = 4; }
+          else if (ty === 102) sz = 4;
+          else if (ty === 90 || ty === 72) { let z = q; while (z < recEnd && b[z] !== 0) z++; sz = z - q + 1; }
+          else if (ty === 66) { const st = b[q], nn = rdU32(b, q + 1); sz = 5 + nn * (st === 99 || st === 67 ? 1 : st === 115 || st === 83 ? 2 : 4); }
+          else break;
+          if (t1 === 88 && t2 === 83 && ty === 65) XS = iv === 43 ? 1 : iv === 45 ? 2 : 0;
+          else if (t1 === 78 && t2 === 72 && ty !== 90 && ty !== 66) NH = iv;
+          q += sz;
+        }
+        const fs = ((flag & 16) ? 1 : 0) ^ ((flag & 1) && (flag & 0x80) ? 1 : 0);
+        for (let k = 0; k < blk.length; k += 2) {
+          const a0 = blk[k], e0 = blk[k + 1];
+          if (a0 < 0) continue;
+          const a = Math.max(a0, beg), e = Math.min(e0, end);
+          if (e <= a) continue;
+          if (binSize === 1) {
+            for (let x = a - beg; x < e - beg; x++) { cov[x]++; if (!fs) covPlus[x]++; }
+          } else {
+            for (let x = a; x < e;) {
+              const bi = Math.floor((x - beg) / binSize), be = Math.min(e, beg + (bi + 1) * binSize);
+              cov[bi] += (be - x) / binSize; if (!fs) covPlus[bi] += (be - x) / binSize;
+              x = be;
+            }
+          }
+        }
+        for (let k = 0; k < juncs.length; k += 2) {
+          const key = juncs[k] + ':' + juncs[k + 1];
+          let j = jm.get(key);
+          if (!j) { j = { s: juncs[k], e: juncs[k + 1], n: 0, p: 0, m: 0 }; jm.set(key, j); }
+          j.n++;
+          if (XS === 1) j.p++; else if (XS === 2) j.m++;
+        }
+        if (wantReads) {
+          seen++;
+          const rec = {
+            s: pos, e: p, f: flag, q: mapq, nh: NH, xs: XS, fs, b: blk.slice(), c: cig,
+            nm: tdec.decode(b.subarray(o + 36, o + 36 + lrn - 1))
+          };
+          if (reads.length < cap) reads.push(rec);
+          else { const j = Math.floor(Math.random() * seen); if (j < cap) reads[j] = rec; }
+        }
+        if ((scanned & 0xffff) === 0) await tick();
+      }
+    }
+    // genes in view
+    let genes = [];
+    if (A) {
+      const ci = A.chrIdx.get(H.norm[refID]);
+      if (ci !== undefined) {
+        const gb = A.gBins[ci], seenG = new Set();
+        for (let w = beg >> WIN; w <= (end - 1) >> WIN; w++) {
+          const lst = gb[w];
+          if (!lst) continue;
+          for (const g of lst) if (!seenG.has(g) && A.gS[g] < end && A.gE[g] > beg) {
+            seenG.add(g);
+            const ex = [];
+            for (let i = A.gU0[g]; i < A.UX.g.length && A.UX.g[i] === g; i++) ex.push(A.UX.s[i], A.UX.e[i]);
+            genes.push({ id: A.G.id[g], name: A.G.name[g], type: A.G.type[g], strand: A.gStrand[g], s: A.gS[g], e: A.gE[g], ex });
+          }
+          if (genes.length > 400) break;
+        }
+      }
+    }
+    const junctions = [...jm.values()].map(j => {
+      let ann = null;
+      if (A) { const ci = A.chrIdx.get(H.norm[refID]); ann = ci !== undefined && A.introns.has(ci + ':' + j.s + ':' + j.e); }
+      return { s: j.s, e: j.e, n: j.n, strand: j.p > j.m ? '+' : j.m > j.p ? '-' : '', ann };
+    });
+    reads.sort((x, y) => x.s - y.s);
+    post({ type: 'region', id: m.id, refID, start: beg, end, binSize, cov: Array.from(cov.subarray(0, nbin)), covPlus: Array.from(covPlus.subarray(0, nbin)),
+      reads: wantReads ? reads : null, nReads: n, nShown: reads.length, truncated, junctions, genes, wantReads });
+  }
+
+  return { handle };
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = { createEngine };
+</script>
+<script>
+{
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const NF = new Intl.NumberFormat('en-US');
+const fmt = n => (n == null || !isFinite(n)) ? '–' : NF.format(Math.round(n));
+const fmtC = n => {
+  if (n == null || !isFinite(n)) return '–';
+  const a = Math.abs(n), t = (v, d) => v.toFixed(d).replace(/\.0+$/, '');
+  if (a >= 1e9) return t(n / 1e9, a >= 1e10 ? 0 : 1) + 'B';
+  if (a >= 1e6) return t(n / 1e6, a >= 1e7 ? 0 : 1) + 'M';
+  if (a >= 1e4) return t(n / 1e3, a >= 1e5 ? 0 : 1) + 'K';
+  return NF.format(Math.round(n));
+};
+const pct = (a, b, d = 1) => (b > 0 ? (100 * a / b).toFixed(d) + '%' : '–');
+const fmtBytes = n => n >= 1e9 ? (n / 1e9).toFixed(2) + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : n >= 1e3 ? Math.round(n / 1e3) + ' KB' : n + ' B';
+const fmtDur = ms => ms < 1000 ? Math.round(ms) + ' ms' : ms < 60000 ? (ms / 1000).toFixed(1) + ' s' : Math.floor(ms / 60000) + ' min ' + Math.round(ms % 60000 / 1000) + ' s';
+const fmtLen = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, '') + ' Mb' : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1).replace(/\.0$/, '') + ' kb' : Math.round(n) + ' bp';
+const sum = a => a.reduce((s, v) => s + (v || 0), 0);
+const normChr = n => { const s = String(n).replace(/^chr/i, ''), l = s.toLowerCase(); return ['m', 'mt', 'mito', 'mitochondrion', 'dmel_mitochondrion_genome'].includes(l) ? 'MT' : s; };
+
+// ---------------- engine (Web Worker with in-page fallback) ----------------
+let worker = null, engineMode = '';
+const waits = [];
+function startEngine() {
+  const src = $('#pako-src').textContent + '\n;\n' + $('#engine-src').textContent;
+  return new Promise(resolve => {
+    let done = false;
+    const fallback = () => {
+      if (done) return;
+      done = true;
+      try { worker && worker.terminate && worker.terminate(); } catch (_) {}
+      const create = new Function(src + '\nreturn createEngine;')();
+      const E = create(m => setTimeout(() => onMsg(m), 0));
+      worker = { postMessage: m => setTimeout(() => E.handle(m), 0) };
+      engineMode = 'page'; resolve();
+    };
+    try {
+      const url = URL.createObjectURL(new Blob([src + '\nconst E=createEngine(m=>postMessage(m));onmessage=e=>E.handle(e.data);'], { type: 'text/javascript' }));
+      const w = new Worker(url);
+      w.onmessage = e => { if (!done && e.data.type === 'pong') { done = true; worker = w; engineMode = 'worker'; resolve(); return; } onMsg(e.data); };
+      w.onerror = ev => { if (!done) { ev.preventDefault && ev.preventDefault(); fallback(); } };
+      w.postMessage({ type: 'ping' });
+      setTimeout(fallback, 4000);
+    } catch (e) { fallback(); }
+  });
+}
+const enginePromise = startEngine();
+async function send(msg, expect) {
+  await enginePromise;
+  return new Promise((res, rej) => {
+    if (expect) waits.push({ expect, id: msg.id, ctx: msg.type, res, rej });
+    worker.postMessage(msg);
+    if (!expect) res();
+  });
+}
+function onMsg(m) {
+  if (m.type === 'progress') return onProgress(m);
+  if (m.type === 'annotProgress') return onAnnotProgress(m);
+  for (let i = 0; i < waits.length; i++) {
+    const w = waits[i];
+    const match = (m.type === w.expect || (m.type === 'error' && m.ctx === w.ctx)) && (w.id === undefined || m.id === w.id);
+    if (match) { waits.splice(i, 1); if (m.type === 'error') w.rej(new Error(m.message)); else w.res(m); return; }
+  }
+  if (m.type === 'error') addMsg(m.message, 'err');
+}
+
+// ---------------- state ----------------
+const S = { bam: null, bai: null, annotFile: null, hdr: null, baiInfo: null, annot: null, res: null, scanning: false, prog: null, annotLoading: null,
+  tab: 'overview', strandMode: null, msgs: [], opts: { maxRecords: 0, uniqMapq: 10, skipDup: false }, geneSort: { k: 'count', d: -1 }, geneQ: '', genePage: 0, juncQ: '', juncN: 100, chromSort: 'order' };
+
+function addMsg(text, kind = '') { S.msgs.push({ text, kind }); renderStatus(); }
+
+// ---------------- file intake ----------------
+const fileIn = $('#fileIn');
+$('#pickBtn').onclick = () => fileIn.click();
+$('#addBtn').onclick = () => fileIn.click();
+fileIn.onchange = () => { intake([...fileIn.files]); fileIn.value = ''; };
+$('#newBtn').onclick = async () => {
+  if (S.scanning) { S.stopping = true; send({ type: 'stop' }); await S.scanPromise; }
+  await send({ type: 'reset' }, 'resetDone');
+  CH.clear(); ro.disconnect(); hideTip();
+  Object.assign(S, { bam: null, bai: null, annotFile: null, hdr: null, baiInfo: null, annot: null, geneIndex: null, res: null, scanning: false, stopping: false, prog: null, tab: 'overview', strandMode: null, msgs: [], demo: false, geneQ: '', genePage: 0, juncQ: '', juncN: 100 });
+  Object.assign(BR, { refID: null, data: null, sel: null, err: '' });
+  $('#app').hidden = true; $('#intro').hidden = false; $('#addBtn').hidden = true; $('#newBtn').hidden = true;
+  const b = $('#demoBtn'); b.disabled = false; b.textContent = 'Try the demo data';
+  renderAll(); window.scrollTo(0, 0);
+};
+$('#demoBtn').onclick = async () => {
+  const b = $('#demoBtn'); b.disabled = true; b.innerHTML = '<span class="spin"></span> Simulating reads…';
+  await new Promise(r => setTimeout(r, 30));
+  const d = makeDemo();
+  intake([d.bam, d.gtf], true);
+};
+let dragDepth = 0;
+addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; $('#drop').classList.add('over'); });
+addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('#drop').classList.remove('over'); } });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; $('#drop').classList.remove('over'); if (e.dataTransfer.files.length) intake([...e.dataTransfer.files]); });
+
+function classify(f) {
+  const n = f.name.toLowerCase();
+  if (n.endsWith('.bam')) return 'bam';
+  if (n.endsWith('.bai')) return 'bai';
+  if (/\.(gtf|gff|gff3|bed)(\.gz)?$/.test(n) || /\.bed\d+(\.gz)?$/.test(n)) return 'annot';
+  if (/\.(cram|crai|sam|csi)(\.gz)?$/.test(n)) return 'unsupported';
+  return 'unknown';
+}
+async function intake(files, demo) {
+  const by = { bam: [], bai: [], annot: [], unsupported: [], unknown: [] };
+  for (const f of files) by[classify(f)].push(f);
+  showApp();
+  for (const f of by.unsupported) addMsg(f.name + ': CRAM, SAM and CSI files are not supported. Convert with "samtools view -b" (and "samtools index") first.', 'err');
+  for (const f of by.unknown) addMsg(f.name + ': not a recognised file type (expected .bam, .bai, .gtf, .gff3 or .bed).', 'err');
+  if (by.bam.length > 1) addMsg('Several BAM files were dropped; opening ' + by.bam[0].name + ' only. Use New session to open another.', '');
+  const bam = by.bam[0];
+  let bai = by.bai.find(f => bam && (f.name === bam.name + '.bai' || f.name === bam.name.replace(/\.bam$/i, '.bai'))) || by.bai[0];
+  if (by.annot[0]) await loadAnnot(by.annot[0]);
+  if (bam) {
+    if (S.scanning) { S.stopping = true; send({ type: 'stop' }); await S.scanPromise; }
+    S.bam = bam; S.bai = null; S.baiInfo = null; S.res = null; S.hdr = null; S.demo = !!demo; BR.data = null; BR.refID = null;
+    renderAll();
+    try { S.hdr = await send({ type: 'open', file: bam }, 'header'); }
+    catch (e) { addMsg(e.message, 'err'); S.bam = null; renderAll(); return; }
+    if (bai) await loadBai(bai);
+    renderAll();
+    startScan();
+  } else if (bai) {
+    if (!S.hdr) addMsg('Add the BAM file that goes with ' + bai.name + '.', ''); else { await loadBai(bai); renderAll(); }
+  }
+  renderChips();
+}
+async function loadBai(f) {
+  try { S.baiInfo = await send({ type: 'bai', file: f }, 'bai'); S.bai = f; }
+  catch (e) { addMsg(f.name + ': ' + e.message, 'err'); }
+}
+async function loadAnnot(f) {
+  S.annotLoading = { name: f.name, frac: 0 }; renderStatus(); renderChips();
+  try {
+    S.annot = await send({ type: 'annot', file: f }, 'annot'); S.annotFile = f;
+    if (S.res && S.res.annot) { S.res.annot = null; S.res.junc.ann = S.res.junc.ann.map(() => null); }
+    const g = S.annot.genes;
+    S.geneIndex = new Map();
+    g.name.forEach((n, i) => { const k = String(n).toLowerCase(); if (!S.geneIndex.has(k)) S.geneIndex.set(k, i); });
+    g.id.forEach((n, i) => { const k = String(n).toLowerCase(); if (!S.geneIndex.has(k)) S.geneIndex.set(k, i); });
+  } catch (e) { addMsg(f.name + ': ' + e.message, 'err'); }
+  S.annotLoading = null;
+  renderAll();
+}
+function onAnnotProgress(m) { if (S.annotLoading) { S.annotLoading.frac = m.frac; S.annotLoading.lines = m.lines; renderStatus(); } }
+
+function startScan() { if (!S.hdr || S.scanning) return; S.scanPromise = runScanUI(); return S.scanPromise; }
+async function runScanUI() {
+  const bamAtStart = S.bam;
+  S.scanning = true; S.stopping = false; S.prog = { done: 0, total: 1, records: 0, ms: 0 }; S.res = null; S.strandMode = null;
+  renderAll();
+  try {
+    const res = await send({ type: 'scan', opts: S.opts }, 'result');
+    if (S.bam === bamAtStart) S.res = res;
+  } catch (e) { addMsg('Scan failed: ' + e.message, 'err'); }
+  S.scanning = false; S.stopping = false;
+  if (S.bam !== bamAtStart) return;
+  if (S.res && S.res.annot) S.strandMode = inferStrand(S.res).mode;
+  renderAll();
+  if (S.tab === 'browser' && BR.refID == null) initBrowser();
+}
+function onProgress(m) { S.prog = m; renderStatus(); renderKpis(); }
+
+function showApp() { $('#intro').hidden = true; $('#app').hidden = false; $('#addBtn').hidden = false; $('#newBtn').hidden = false; setTopH(); }
+function setTopH() { document.documentElement.style.setProperty('--toph', $('#top').offsetHeight + 'px'); }
+addEventListener('resize', setTopH);
+
+// ---------------- derived values ----------------
+function aligner() {
+  const pg = S.hdr?.pg || [];
+  for (const p of pg) { const n = (p.PN || p.ID || '').toString(); if (/star|hisat|tophat|bowtie|bwa|minimap|subread|gsnap|salmon|rsem|bbmap|novoalign|olego|magic/i.test(n)) return n + (p.VN ? ' ' + p.VN : ''); }
+  return pg[0] ? (pg[0].PN || pg[0].ID) + (pg[0].VN ? ' ' + pg[0].VN : '') : '';
+}
+function mitoIdx() { return (S.hdr?.refs || []).map((r, i) => normChr(r.name) === 'MT' ? i : -1).filter(i => i >= 0); }
+function inferStrand(res) {
+  const g = res.annot?.ga;
+  if (!g) return null;
+  const n = g.strSense + g.strAnti, f = n ? g.strSense / n : 0.5;
+  const pe = res.flag.paired > 0;
+  let mode = 0, label = 'Unstranded', fc = '0', htseq = 'no', salmon = pe ? 'IU' : 'U', kind = 'Reads come from both strands equally (e.g. standard Illumina TruSeq mRNA, non-stranded kits).';
+  if (n < 200) return { n, f, mode: 0, label: 'Not enough reads', fc: '?', htseq: '?', salmon: '?', kind: 'Fewer than 200 reads fell on genes with a single unambiguous strand.', weak: true };
+  if (f >= 0.8) { mode = 1; label = 'Forward stranded'; fc = '1'; htseq = 'yes'; salmon = pe ? 'ISF' : 'SF'; kind = (pe ? 'Read 1' : 'Reads') + ' match the transcript strand (e.g. ligation-based kits, Lexogen QuantSeq FWD, SOLiD).'; }
+  else if (f <= 0.2) { mode = 2; label = 'Reverse stranded'; fc = '2'; htseq = 'reverse'; salmon = pe ? 'ISR' : 'SR'; kind = (pe ? 'Read 1' : 'Reads') + ' are the reverse complement of the transcript (dUTP methods such as Illumina TruSeq Stranded, NEBNext Ultra II Directional).'; }
+  else if (f < 0.4 || f > 0.6) { label = 'Unclear'; kind = 'Between the usual stranded and unstranded patterns. Possible causes: a mixture, heavy genomic DNA contamination, overlapping antisense genes, or a mismatched annotation.'; }
+  return { n, f, mode, label, fc, htseq, salmon, kind };
+}
+function geneRows() {
+  const r = S.res, g = S.annot?.genes;
+  if (!r?.annot || !g) return null;
+  const c = r.annot.counts[S.strandMode ?? 0];
+  const tot = sum(c);
+  let rpk = 0;
+  for (let i = 0; i < c.length; i++) if (g.len[i] > 0) rpk += c[i] / (g.len[i] / 1000);
+  return { c, tot, rpk };
+}
+
+// ---------------- top-level rendering ----------------
+function renderAll() { renderChips(); renderStatus(); renderKpis(); renderTabs(); renderPanel(); }
+function renderChips() {
+  const ch = [];
+  if (S.bam) ch.push(['BAM', S.bam.name, fmtBytes(S.bam.size)]);
+  if (S.bai) ch.push(['Index', S.bai.name, '']);
+  if (S.annotFile) ch.push(['Genes', S.annotFile.name, S.annot ? fmt(S.annot.nGenes) + ' genes' : '']);
+  else if (S.annotLoading) ch.push(['Genes', S.annotLoading.name, 'reading…']);
+  $('#chips').innerHTML = ch.map(([k, n, x]) => `<span class="chip" title="${esc(k + ': ' + n)}"><b>${esc(n)}</b>${x ? `<i>${esc(x)}</i>` : ''}</span>`).join('');
+  setTopH();
+}
+function renderStatus() {
+  const el = $('#status');
+  if (!el) return;
+  const h = S.hdr, parts = [];
+  if (h) {
+    const so = h.hd?.SO || 'unspecified';
+    const meta = [
+      ['Size', fmtBytes(h.size)], aligner() && ['Aligner', aligner()], ['Sort order', so],
+      ['References', fmt(h.refs.length)], h.rg.length && ['Samples', [...new Set(h.rg.map(r => r.SM).filter(Boolean))].join(', ') || h.rg.length + ' read groups']
+    ].filter(Boolean);
+    parts.push(`<div class="st-head"><h2>${esc(h.name)}</h2></div><div class="meta">${meta.map(([k, v]) => `<span>${esc(k)} <b>${esc(v)}</b></span>`).join('')}${S.demo ? '<span>Simulated demo data</span>' : ''}</div>`);
+  } else if (S.bam) parts.push(`<div class="st-head"><h2>${esc(S.bam.name)}</h2></div><div class="meta"><span><span class="spin"></span> Reading header…</span></div>`);
+  else parts.push(`<div class="st-head"><h2>No BAM loaded yet</h2></div><p class="mute">Add a .bam file with the Add files button or by dropping it on the page.</p>`);
+  if (S.annotLoading) parts.push(`<div class="prog"><div class="bar"><i style="width:${(100 * S.annotLoading.frac).toFixed(1)}%"></i></div><span class="small mute">Reading ${esc(S.annotLoading.name)}${S.annotLoading.lines ? ' · ' + fmt(S.annotLoading.lines) + ' lines' : ''}</span></div>`);
+  if (S.scanning && S.prog) {
+    const p = S.prog, f = p.total ? p.done / p.total : 0, rate = p.ms ? p.done / p.ms * 1000 : 0, eta = rate ? (p.total - p.done) / rate * 1000 : 0;
+    parts.push(`<div class="prog"><div class="bar" role="progressbar" aria-valuenow="${Math.round(f * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${(100 * f).toFixed(1)}%"></i></div><button class="btn sm" id="stopBtn" ${S.stopping ? 'disabled' : ''}>${S.stopping ? 'Stopping…' : 'Stop and show results'}</button>
+      <span class="small mute" style="grid-column:1/-1">${(100 * f).toFixed(0)}% · ${fmt(p.records)} records · ${fmtBytes(p.done)} of ${fmtBytes(p.total)}${rate ? ' · ' + fmtBytes(rate) + '/s · about ' + fmtDur(eta) + ' left' : ''}${engineMode === 'page' ? ' · running on the page (background worker unavailable)' : ''}</span></div>`);
+  } else if (S.res) {
+    const r = S.res;
+    parts.push(`<div class="small mute">${r.partial ? `<b style="color:var(--ink)">Partial scan</b>: stopped after ${fmt(r.flag.total)} records (${pct(r.bytesRead, r.bytesTotal, 0)} of the file). Every number below describes only that part${r.sorted ? ', which in a sorted BAM is the first chromosomes only' : ''}.` : `Scanned all ${fmt(r.flag.total)} records in ${fmtDur(r.ms)}.`}</div>`);
+    if (S.annot && !r.annot) parts.push(`<div class="callout">Gene annotation loaded after the scan. <button class="btn sm" id="rescan2">Re-scan to count reads per gene</button></div>`);
+    parts.push(`<details class="settings"><summary>Scan settings</summary><div class="setgrid">
+      <label>Stop after this many records (0 = whole file)<input type="number" id="optMax" min="0" step="1000000" value="${S.opts.maxRecords}"></label>
+      <label>Unique if MAPQ ≥ (only when there is no NH tag)<input type="number" id="optMapq" min="0" max="255" value="${S.opts.uniqMapq}"></label>
+      <label class="chk"><input type="checkbox" id="optDup" ${S.opts.skipDup ? 'checked' : ''}> Leave out reads flagged as duplicates when counting genes</label>
+      <button class="btn sm" id="rescan">Re-scan</button></div></details>`);
+  }
+  if (h && !h.eofOk) S.msgs.some(m => m.eof) || S.msgs.push({ text: 'The file has no BGZF end-of-file marker, so it may be truncated (an interrupted copy or download). Results cover what could be read.', kind: 'err', eof: true });
+  if (S.msgs.length) parts.push(`<div class="msgs">${S.msgs.map((m, i) => `<div class="msg ${m.kind}"><span>${esc(m.text)}</span><button class="x" data-i="${i}" aria-label="Dismiss">×</button></div>`).join('')}</div>`);
+  el.innerHTML = parts.join('');
+  const sb = $('#stopBtn'); if (sb) sb.onclick = () => { S.stopping = true; sb.disabled = true; sb.textContent = 'Stopping…'; send({ type: 'stop' }); };
+  const rs = () => { S.opts.maxRecords = Math.max(0, +$('#optMax').value || 0); S.opts.uniqMapq = Math.max(0, Math.min(255, +$('#optMapq').value || 0)); S.opts.skipDup = $('#optDup').checked; startScan(); };
+  if ($('#rescan')) $('#rescan').onclick = rs;
+  if ($('#rescan2')) $('#rescan2').onclick = rs;
+  $$('.msg .x', el).forEach(b => b.onclick = () => { S.msgs.splice(+b.dataset.i, 1); renderStatus(); });
+}
+function renderKpis() {
+  const el = $('#kpis'), r = S.res;
+  const k = [];
+  if (r) {
+    const f = r.flag, mt = mitoIdx(), mtReads = sum(mt.map(i => r.refReads[i]));
+    k.push(['Primary reads', fmtC(f.primary), fmt(f.primary) + (f.secondary ? ' + ' + fmtC(f.secondary) + ' secondary' : '')]);
+    k.push(['Mapped', pct(f.primaryMapped, f.primary), fmt(f.primaryMapped) + ' reads']);
+    k.push(['Uniquely mapped', pct(r.uniq, f.primary), pct(r.uniq, r.pm) + ' of mapped']);
+    k.push(['Spliced', pct(r.spliced, r.pm), fmt(r.spliced) + ' of mapped']);
+    if (f.paired) k.push(['Properly paired', pct(f.proper, f.paired), fmt(f.proper)]);
+    if (f.dup) k.push(['Marked duplicates', pct(f.primaryDup, f.primary), fmt(f.primaryDup)]);
+    if (mt.length) k.push(['Mitochondrial', pct(mtReads, r.pm), fmt(mtReads) + ' reads']);
+    if (r.annot) {
+      const s = inferStrand(r), gr = geneRows(), g = r.annot.ga;
+      k.push(['Assigned to genes', pct(g.assigned[S.strandMode ?? 0], g.fragments), fmt(g.assigned[S.strandMode ?? 0]) + (f.paired ? ' fragments' : ' reads')]);
+      k.push(['Library', s.label.replace(' stranded', ''), s.weak ? '' : s.f >= 0.5 ? (100 * s.f).toFixed(1) + '% sense' : (100 * (1 - s.f)).toFixed(1) + '% antisense']);
+    }
+  } else if (S.scanning && S.prog && S.prog.records) {
+    const p = S.prog;
+    k.push(['Records so far', fmtC(p.records), fmt(p.records)]);
+    k.push(['Mapped', pct(p.mapped, p.primary), 'of primary reads']);
+    k.push(['Uniquely mapped', pct(p.uniq, p.primary), 'of primary reads']);
+    k.push(['Spliced', pct(p.spliced, p.mapped), 'of mapped reads']);
+  }
+  el.innerHTML = k.map(([l, v, s]) => `<div class="kpi"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join('');
+  el.hidden = !k.length;
+}
+function renderTabs() {
+  $$('#tabs button').forEach(b => {
+    b.setAttribute('aria-selected', b.dataset.tab === S.tab);
+    b.onclick = () => { S.tab = b.dataset.tab; renderTabs(); renderPanel(); };
+  });
+}
+
+// ---------------- charts ----------------
+const CH = new Map();
+let chartSeq = 0;
+const ro = new ResizeObserver(es => { for (const e of es) drawFig(e.target); });
+function fig(title, sub, spec, cls = '') {
+  const id = 'c' + (++chartSeq);
+  CH.set(id, spec);
+  return `<figure class="card"><figcaption><h4>${esc(title)}</h4>${sub ? `<p class="sub">${esc(sub)}</p>` : ''}</figcaption><div class="fig ${cls}" data-chart="${id}"></div></figure>`;
+}
+function mountFigs(root) { $$('.fig[data-chart]', root).forEach(el => { ro.observe(el); drawFig(el); }); }
+function niceStep(max, n) {
+  const raw = max / n, p = Math.pow(10, Math.floor(Math.log10(raw || 1))), m = raw / p;
+  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p;
+}
+const tip = $('#tip');
+function showTip(e, html) { tip.innerHTML = html; tip.hidden = false; const w = tip.offsetWidth, h = tip.offsetHeight; let x = e.clientX + 14, y = e.clientY + 14; if (x + w > innerWidth - 8) x = e.clientX - w - 14; if (y + h > innerHeight - 8) y = e.clientY - h - 14; tip.style.left = x + 'px'; tip.style.top = y + 'px'; }
+function hideTip() { tip.hidden = true; }
+function drawFig(el) {
+  const spec = CH.get(el.dataset.chart);
+  if (!spec) return;
+  if (spec.draw) return spec.draw(el);
+  const W = el.clientWidth, H = el.clientHeight;
+  if (!W || !H) return;
+  const ys = spec.y, n = ys.length, narrow = W < 420;
+  let ymax = 0;
+  for (const v of ys) if (v != null && v > ymax) ymax = v;
+  const yMin = spec.yMin ?? 0;
+  if (spec.yMax) ymax = spec.yMax;
+  const step = niceStep((ymax - yMin) || 1, narrow ? 3 : 4), top = Math.max(yMin + step, Math.ceil((ymax - yMin) / step - 1e-9) * step + yMin);
+  const yfmt = spec.yfmt || fmtC;
+  const ticks = [];
+  for (let v = yMin; v <= top + 1e-9; v += step) ticks.push(v);
+  const lw = Math.max(...ticks.map(t => yfmt(t).length)) * 7 + 10;
+  const m = { l: Math.max(30, lw), r: 10, t: 10, b: spec.xTitle ? 44 : 28 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const Y = v => m.t + ph - (v - yMin) / (top - yMin) * ph;
+  const band = pw / n;
+  const X = i => m.l + band * (i + 0.5);
+  let s = `<g class="grid">${ticks.map(t => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(t)}" y2="${Y(t)}"/>`).join('')}</g>`;
+  s += ticks.map(t => `<text x="${m.l - 8}" y="${Y(t) + 4}" text-anchor="end">${esc(yfmt(t))}</text>`).join('');
+  const xl = spec.xl || ys.map((_, i) => String(i));
+  const ticksX = spec.xticks || (() => {
+    const maxL = Math.max(...xl.map(t => String(t).length)) * 7 + 12, every = Math.max(1, Math.ceil(maxL / band));
+    const out = [];
+    for (let i = 0; i < n; i += every) out.push(i);
+    return out.map(i => ({ i, t: xl[i] }));
+  })();
+  s += ticksX.map(o => `<text x="${spec.xticks && o.pos != null ? m.l + o.pos * pw : X(o.i)}" y="${H - m.b + 18}" text-anchor="middle">${esc(o.t)}</text>`).join('');
+  if (spec.xTitle) s += `<text x="${m.l + pw / 2}" y="${H - 6}" text-anchor="middle">${esc(spec.xTitle)}</text>`;
+  s += `<line class="ax" x1="${m.l}" x2="${W - m.r}" y1="${Y(yMin)}" y2="${Y(yMin)}" style="stroke:var(--mute);opacity:.5"/>`;
+  if (spec.kind === 'line') {
+    let d = '', a = '', started = false, lastX = 0;
+    ys.forEach((v, i) => { if (v == null) return; const x = X(i), y = Y(Math.max(yMin, v)); d += (started ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1); if (!started) a = `M${x.toFixed(1)} ${Y(yMin)}`; a += `L${x.toFixed(1)} ${y.toFixed(1)}`; started = true; lastX = x; });
+    if (started && spec.area !== false) s += `<path class="wash" d="${a}L${lastX.toFixed(1)} ${Y(yMin)}Z"/>`;
+    s += `<path class="ln" d="${d}"/>`;
+    s += `<line class="xh" id="xh" x1="0" x2="0" y1="${m.t}" y2="${m.t + ph}" visibility="hidden"/><circle id="xd" r="4.5" class="mk" stroke="var(--bg)" stroke-width="2" visibility="hidden"/>`;
+  } else {
+    const bw = Math.max(1, band > 26 ? Math.min(24, band * 0.7) : band > 4 ? band - 2 : band - 0.3);
+    s += ys.map((v, i) => {
+      if (!v || v <= yMin) return '';
+      const x = X(i) - bw / 2, y = Y(v), h = Y(yMin) - y, r = bw >= 8 ? Math.min(4, h) : 0;
+      const cls = spec.cls ? spec.cls(i) : 'mk';
+      return r ? `<path class="${cls}" d="M${x} ${y + h}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + bw - r}Q${x + bw} ${y} ${x + bw} ${y + r}V${y + h}Z"/>` : `<rect class="${cls}" x="${x}" y="${y}" width="${bw}" height="${h}"/>`;
+    }).join('');
+    s += `<rect id="hv" class="hov" x="0" y="${m.t}" width="${band}" height="${ph}" visibility="hidden"/>`;
+  }
+  el.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(spec.label || '')}">${s}</svg>`;
+  const svg = el.firstChild;
+  svg.onmousemove = e => {
+    const bx = svg.getBoundingClientRect(), mx = e.clientX - bx.left;
+    let i = Math.floor((mx - m.l) / band);
+    if (i < 0 || i >= n || mx > W - m.r) { hideTip(); return; }
+    if (spec.kind === 'line') {
+      let best = -1, bd = 1e9;
+      for (let k = Math.max(0, i - 3); k <= Math.min(n - 1, i + 3); k++) if (ys[k] != null && Math.abs(X(k) - mx) < bd) { bd = Math.abs(X(k) - mx); best = k; }
+      if (best < 0) { hideTip(); return; }
+      i = best;
+      const xh = svg.querySelector('#xh'), xd = svg.querySelector('#xd');
+      xh.setAttribute('x1', X(i)); xh.setAttribute('x2', X(i)); xh.setAttribute('visibility', 'visible');
+      xd.setAttribute('cx', X(i)); xd.setAttribute('cy', Y(Math.max(yMin, ys[i]))); xd.setAttribute('visibility', 'visible');
+    } else {
+      const hv = svg.querySelector('#hv');
+      hv.setAttribute('x', m.l + band * i); hv.setAttribute('visibility', 'visible');
+    }
+    showTip(e, spec.tip ? spec.tip(i) : `<b>${esc(xl[i])}</b><br>${esc(fmt(ys[i]))}`);
+  };
+  svg.onmouseleave = () => { hideTip(); svg.querySelectorAll('#hv,#xh,#xd').forEach(x => x.setAttribute('visibility', 'hidden')); };
+}
+function rows(items, opts = {}) {
+  // items: [{name, value, sub, cls, click}]
+  const max = opts.max ?? Math.max(1, ...items.map(i => i.value));
+  return `<div class="rows">${items.map((it, k) => `<div class="brow${it.click != null ? ' click' : ''}" ${it.click != null ? `data-click="${esc(it.click)}" tabindex="0" role="button"` : ''} title="${esc(it.title || it.name)}">
+    <span class="nm">${esc(it.name)}</span><span class="tr"><i style="width:${Math.max(0, 100 * it.value / max).toFixed(2)}%;${it.color ? 'background:' + it.color : ''}"></i></span><span class="vl">${esc(it.label ?? fmt(it.value))}${it.sub ? `<span>${esc(it.sub)}</span>` : ''}</span></div>`).join('')}</div>`;
+}
+function segbar(parts) {
+  const tot = sum(parts.map(p => p.v));
+  if (!tot) return '';
+  return `<div class="seg" role="img" aria-label="${esc(parts.map(p => p.name + ' ' + pct(p.v, tot)).join(', '))}">${parts.filter(p => p.v > 0).map(p => `<i style="flex:${p.v / tot} 1 0;background:${p.c}" data-tip="${esc(p.name + ': ' + fmt(p.v) + ' (' + pct(p.v, tot) + ')')}"></i>`).join('')}</div>
+    <div class="legend">${parts.map(p => `<span><i style="background:${p.c}"></i>${esc(p.name)} ${pct(p.v, tot)}</span>`).join('')}</div>`;
+}
+document.addEventListener('mousemove', e => { const t = e.target.closest && e.target.closest('[data-tip]'); if (t) showTip(e, esc(t.dataset.tip)); else if (t === null && !e.target.closest('svg,canvas')) hideTip(); });
+
+// ---------------- panels ----------------
+function renderPanel() {
+  const el = $('#panel');
+  if (!el) return;
+  CH.clear(); ro.disconnect(); hideTip();
+  const t = S.tab;
+  let html = '';
+  const r = S.res;
+  const waiting = `<div class="empty"><h3>${S.scanning ? 'Scanning the file…' : S.hdr ? 'No results yet' : 'Waiting for a BAM file'}</h3><p class="mute">${S.scanning ? 'This tab fills in when the scan finishes. You can stop early with “Stop and show results”.' + (S.baiInfo ? ' The Browser and Header tabs work already.' : ' The Header tab works already.') : ''}</p></div>`;
+  if (t === 'overview') html = r ? overviewHtml(r) : waiting;
+  else if (t === 'reads') html = r ? readsHtml(r) : waiting;
+  else if (t === 'splicing') html = r ? splicingHtml(r) : waiting;
+  else if (t === 'chroms') html = r || S.baiInfo ? chromsHtml(r) : waiting;
+  else if (t === 'genes') html = genesHtml(r);
+  else if (t === 'browser') html = browserHtml();
+  else if (t === 'header') html = S.hdr ? headerHtml() : waiting;
+  el.innerHTML = html;
+  mountFigs(el);
+  bindPanel(el);
+}
+function bindPanel(el) {
+  $$('[data-click]', el).forEach(n => {
+    const go = () => { const [kind, v] = n.dataset.click.split('|'); if (kind === 'locus') openLocus(v); if (kind === 'gene') openGene(+v); };
+    n.onclick = go; n.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
+  });
+  $$('[data-copy]', el).forEach(b => b.onclick = () => copyText(COPY[b.dataset.copy](), b));
+  $$('[data-save]', el).forEach(b => b.onclick = () => { const [name, k] = b.dataset.save.split('|'); saveFile(name, COPY[k]()); });
+  if (S.tab === 'genes') bindGenes(el);
+  if (S.tab === 'splicing') bindJunctions(el);
+  if (S.tab === 'chroms') bindChroms(el);
+  if (S.tab === 'browser') bindBrowser(el);
+}
+
+// ----- overview -----
+const ICON = {
+  good: '<svg class="ic" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#0aac23"/><path d="M5.5 10.5l3 3 6-6.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  info: '<svg class="ic" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="var(--s1)"/><path d="M10 9v5.5M10 5.8v.2" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  warn: '<svg class="ic" viewBox="0 0 20 20"><path d="M10 1.5L19 18H1z" fill="#fbb315" stroke-linejoin="round"/><path d="M10 7.5v5M10 15v.2" stroke="#15181d" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  crit: '<svg class="ic" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#dc3c3d"/><path d="M6.5 6.5l7 7M13.5 6.5l-7 7" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>'
+};
+const LEVEL = { good: 'Looks good', info: 'Note', warn: 'Check this', crit: 'Problem' };
+function notes(r) {
+  const N = [], f = r.flag, al = aligner().toLowerCase();
+  const add = (lv, title, val, text) => N.push({ lv, title, val, text });
+  if (r.partial) add('info', 'Partial scan', pct(r.bytesRead, r.bytesTotal, 0) + ' of file', 'The figures describe only the part of the file that was read.' + (r.sorted ? ' Because the file is sorted by position, that part covers the first chromosomes only, so per-chromosome and mitochondrial figures are biased.' : ''));
+  const unm = f.primary - f.primaryMapped;
+  if (unm === 0 && f.primary > 0) add('info', 'Mapping rate', 'not measurable', 'The BAM holds no unmapped reads, so the aligner probably left them out (STAR does this by default; use --outSAMunmapped Within to keep them). Take the mapping rate from the aligner\'s log instead, e.g. STAR\'s Log.final.out.');
+  else { const m = f.primaryMapped / f.primary; add(m >= 0.9 ? 'good' : m >= 0.75 ? 'info' : 'warn', 'Mapping rate', pct(f.primaryMapped, f.primary), m >= 0.9 ? 'Typical of a good RNA-seq library aligned to the right genome (usually above 90%).' : m >= 0.75 ? 'Acceptable but below the 90% usually seen. Adapter read-through, short inserts or contamination can lower it.' : 'Low. Check that the reference is the right species and build, and look for adapter content, rRNA or contamination.'); }
+  const u = r.pm ? r.uniq / r.pm : 0;
+  add(u >= 0.8 ? 'good' : u >= 0.6 ? 'info' : 'warn', 'Unique among mapped reads', pct(r.uniq, r.pm), (r.nhMissing === r.pm ? 'Judged from MAPQ ≥ ' + r.opts.uniqMapq + ' because the reads carry no NH tag. ' : 'Judged from the NH tag (number of loci). ') + (u >= 0.8 ? 'Most reads have one best location.' : 'Many reads map to several places; rRNA, repeats or gene families are the usual cause.'));
+  const sp = r.pm ? r.spliced / r.pm : 0;
+  if (r.spliced === 0) add('warn', 'Spliced reads', 'none', /star|hisat|tophat|gsnap|minimap|subread|olego/.test(al) ? 'No spliced alignments at all. Expected only for organisms with almost no introns (bacteria, archaea).' : 'No spliced alignments. Was a splice-aware aligner (STAR, HISAT2) used? DNA aligners such as BWA or Bowtie2 cannot align reads across introns.');
+  else add(sp >= 0.1 ? 'good' : 'info', 'Spliced reads', pct(r.spliced, r.pm), sp >= 0.1 ? 'Splice-aware alignment is working. Mammalian poly-A libraries typically give 20–50%, depending on read length.' : 'Low for a mammalian mRNA library. Normal for intron-poor organisms such as budding yeast; otherwise it can mean genomic DNA contamination, short reads or total RNA dominated by pre-mRNA.');
+  if (f.paired) { const pp = f.proper / Math.max(1, f.paired); add(pp >= 0.85 ? 'good' : 'info', 'Properly paired', pct(f.proper, f.paired), pp >= 0.85 ? 'Mates align in the expected orientation and distance.' : 'Fewer pairs than usual are properly paired. Note that aligners define this differently, and a large share of unmapped mates also lowers it.'); }
+  const mt = mitoIdx();
+  if (mt.length) { const v = sum(mt.map(i => r.refReads[i])) / Math.max(1, r.pm); add(v > 0.2 ? 'warn' : v > 0.05 ? 'info' : 'good', 'Mitochondrial reads', (100 * v).toFixed(1) + '%', v > 0.2 ? 'High. Common in degraded samples, some tissues (heart, muscle, kidney) and dying cells.' : v > 0.05 ? 'Moderate; varies a lot between tissues.' : 'Low.'); }
+  if (f.dup) add('info', 'Marked duplicates', pct(f.primaryDup, f.primary), 'Some duplication is normal in RNA-seq because highly expressed genes produce many identical fragments. It is not usually removed before counting unless the library used UMIs.');
+  else add('info', 'Duplicates', 'not marked', 'No reads carry the duplicate flag. Run Picard MarkDuplicates or samtools markdup if you want a duplication rate.');
+  if (r.qSampled) {
+    const ok = r.meanQHist.reduce((s, v, i) => s + v * i, 0) / Math.max(1, sum(r.meanQHist));
+    add(ok >= 30 ? 'good' : ok >= 25 ? 'info' : 'warn', 'Mean base quality', 'Q' + ok.toFixed(1), ok >= 30 ? 'Above Q30: base calls are about 99.9% accurate.' : 'Below Q30 on average; check the per-cycle chart on the Read QC tab for a quality drop at the read ends.');
+  }
+  if (r.annot) {
+    const g = r.annot.ga, s = inferStrand(r), mode = S.strandMode ?? 0;
+    if (r.annot.matchedRefs === 0) add('crit', 'Annotation chromosome names', 'no match', 'None of the BAM\'s reference names match the annotation\'s, even after reconciling "chr1" with "1" and "chrM" with "MT". Was the annotation made for a different genome build?');
+    add(s.weak ? 'info' : s.label === 'Unclear' ? 'warn' : 'good', 'Library strandedness', s.label, s.weak ? s.kind : `${(100 * s.f).toFixed(1)}% of gene-overlapping reads are on the gene's strand. Use featureCounts -s ${s.fc}, htseq-count --stranded ${s.htseq}, Salmon libType ${s.salmon}.`);
+    const a = g.assigned[mode] / Math.max(1, g.fragments);
+    add(a >= 0.6 ? 'good' : a >= 0.4 ? 'info' : 'warn', 'Assigned to genes', (100 * a).toFixed(1) + '%', a >= 0.6 ? 'A healthy share of ' + (f.paired ? 'fragments' : 'reads') + ' land on annotated exons.' : 'A large share of ' + (f.paired ? 'fragments' : 'reads') + ' were not counted; the Genes tab shows whether they were multi-mapped, intronic or intergenic.');
+    const cls = g.exonic + g.intronic + g.intergenic;
+    if (cls) {
+      const it = g.intronic / cls, ig = g.intergenic / cls;
+      if (ig > 0.1) add('warn', 'Intergenic reads', (100 * ig).toFixed(1) + '%', 'Many uniquely mapped reads fall outside annotated genes. Genomic DNA contamination or an incomplete annotation are the usual causes.');
+      if (it > 0.25) add('info', 'Intronic reads', (100 * it).toFixed(1) + '%', 'High intronic signal is expected for total RNA or nuclear RNA (pre-mRNA), and for single-nucleus data. In poly-A mRNA it can point to DNA contamination.');
+    }
+    const gr = geneRows(), types = S.annot.genes.type;
+    if (gr && gr.tot && types.some(Boolean)) {
+      let rr = 0;
+      gr.c.forEach((v, i) => { if (/rRNA/i.test(types[i])) rr += v; });
+      if (types.some(t => /rRNA/i.test(t))) add(rr / gr.tot > 0.1 ? 'warn' : 'good', 'rRNA share of counts', pct(rr, gr.tot), rr / gr.tot > 0.1 ? 'Above 10%: rRNA depletion or poly-A selection may have been incomplete.' : 'Ribosomal RNA was removed effectively.');
+    }
+    if (gr && gr.tot) {
+      const top = [...gr.c].sort((a, b) => b - a).slice(0, 10);
+      const sh = sum(top) / gr.tot;
+      if (sh > 0.5 && S.annot.nGenes >= 200) add('info', 'Top 10 genes', (100 * sh).toFixed(0) + '% of counts', 'A few genes dominate the library, which lowers the depth left for everything else. Normal in some tissues (blood: haemoglobin; pancreas), otherwise a sign of low complexity.');
+    }
+  } else add('info', 'Gene-level QC', 'needs annotation', 'Add a GTF, GFF3 or BED file to get strandedness, gene counts, rRNA share and the exon/intron/intergenic split.');
+  if (!r.sorted) add('info', 'Not sorted by coordinate', '', 'Region browsing needs a coordinate-sorted BAM. Sort and index it with samtools sort, then samtools index.');
+  return N;
+}
+function overviewHtml(r) {
+  const f = r.flag, N = notes(r);
+  const parts = [
+    { name: 'Uniquely mapped', v: r.uniq, c: 'var(--s1)' }, { name: 'Multi-mapped', v: r.multi, c: 'var(--s3)' },
+    { name: 'Unmapped', v: f.primary - f.primaryMapped, c: 'var(--s4)' }, { name: 'QC-failed', v: f.primaryMapped - r.pm, c: 'var(--s8)' }];
+  const fl = [
+    ['Total records', f.total, f.total], ['Primary', f.primary, f.total], ['Secondary', f.secondary, f.total], ['Supplementary', f.supplementary, f.total],
+    ['Duplicates', f.dup, f.total], ['Primary duplicates', f.primaryDup, f.primary], ['Mapped', f.mapped, f.total], ['Primary mapped', f.primaryMapped, f.primary],
+    ['QC-failed', f.qcfail, f.total], ['Paired in sequencing', f.paired, f.primary], ['Read 1', f.read1, f.primary], ['Read 2', f.read2, f.primary],
+    ['Properly paired', f.proper, f.paired], ['With itself and mate mapped', f.bothMapped, f.paired], ['Singletons', f.singletons, f.paired],
+    ['Mate on a different chromosome', f.diffChr, f.paired], ['… with MAPQ ≥ 5', f.diffChrQ5, f.paired]];
+  COPY.flagstat = () => fl.map(([k, v]) => v + '\t' + k).join('\n');
+  return `<div class="grid2">
+    <div><h3>What stands out</h3><ul class="notes">${N.map(n => `<li>${ICON[n.lv]}<span><b>${esc(n.title)}</b> <span class="mute small">· ${LEVEL[n.lv]}</span></span><span class="val">${esc(n.val)}</span><p>${esc(n.text)}</p></li>`).join('')}</ul>
+      <p class="small mute" style="margin-top:12px">These are rules of thumb for bulk RNA-seq. What counts as normal depends on organism, tissue and library kit.</p></div>
+    <div class="card"><h3>Where the primary reads went</h3>${segbar(parts)}
+      <h3 style="margin-top:22px">Flag summary</h3><p class="sub">The same categories as <code>samtools flagstat</code>, QC-passed and failed reads combined.</p>
+      <div class="scroll"><table><thead><tr><th>Category</th><th class="n">Reads</th><th class="n">Share</th></tr></thead><tbody>
+      ${fl.map(([k, v, d]) => `<tr><td>${esc(k)}</td><td class="n">${fmt(v)}</td><td class="n">${k === 'Total records' ? '' : pct(v, d)}</td></tr>`).join('')}</tbody></table></div>
+      <div class="toolbar" style="margin-top:10px"><button class="btn sm" data-copy="flagstat">Copy as text</button></div></div></div>`;
+}
+
+// ----- read QC -----
+function trimRange(a, lo = 0) { let s = lo, e = a.length - 1; while (s < e && !a[s]) s++; while (e > s && !a[e]) e--; return [s, e]; }
+function readsHtml(r) {
+  const out = [];
+  const totPM = r.pm;
+  // MAPQ
+  const present = r.mapqHist.map((v, i) => [i, v]).filter(x => x[1] > 0);
+  let mq;
+  if (present.length <= 24) mq = { xl: present.map(x => String(x[0])), y: present.map(x => x[1]) };
+  else {
+    const edges = [[0, 0], [1, 9], [10, 19], [20, 29], [30, 39], [40, 49], [50, 59], [60, 60], [61, 255]];
+    mq = { xl: edges.map(([a, b]) => a === b ? String(a) : b === 255 ? a + '+' : a + '–' + b), y: edges.map(([a, b]) => sum(r.mapqHist.slice(a, b + 1))) };
+  }
+  out.push(fig('Mapping quality (MAPQ)', 'Reads per MAPQ value. STAR uses 255 for unique hits; HISAT2 uses 60.', { kind: 'bar', ...mq, xTitle: 'MAPQ', tip: i => `<b>MAPQ ${esc(mq.xl[i])}</b><br>${fmt(mq.y[i])} reads (${pct(mq.y[i], totPM)})` }));
+  if (r.nhMissing < r.pm) {
+    const [, e] = trimRange(r.nhHist, 1);
+    const xs = [], ys = [];
+    for (let i = 1; i <= Math.max(e, 2); i++) { xs.push(i === 21 ? '21+' : String(i)); ys.push(r.nhHist[i]); }
+    out.push(fig('Number of loci per read (NH tag)', 'Reads aligned to 1 location are unique; higher values are multi-mappers.', { kind: 'bar', xl: xs, y: ys, xTitle: 'Loci (NH)', tip: i => `<b>${esc(xs[i])} loci</b><br>${fmt(ys[i])} reads (${pct(ys[i], totPM)})` }));
+  }
+  // read length
+  let lx, ly;
+  if (r.lenMax <= 1000) {
+    const [s, e] = trimRange(r.lenHist);
+    const span = e - s + 1, w = Math.max(1, Math.ceil(span / 80));
+    lx = []; ly = [];
+    for (let a = s; a <= e; a += w) { lx.push(w === 1 ? String(a) : a + '–' + Math.min(e, a + w - 1)); ly.push(sum(r.lenHist.slice(a, a + w))); }
+  } else {
+    const [s, e] = trimRange(r.lenHist100);
+    lx = []; ly = [];
+    for (let a = s; a <= e; a++) { lx.push(a === 501 ? '50k+' : fmtLen(a * 100)); ly.push(r.lenHist100[a]); }
+  }
+  out.push(fig('Read length', lx.length === 1 ? 'Every read is ' + lx[0] + ' bases (trimming would make this a spread).' : 'Sequenced length of each read, including soft-clipped bases.', { kind: 'bar', xl: lx, y: ly, xTitle: 'Bases', tip: i => `<b>${esc(lx[i])} bases</b><br>${fmt(ly[i])} reads (${pct(ly[i], totPM)})` }));
+  if (r.qSampled) {
+    let e = r.qMean.length - 1;
+    while (e > 0 && r.qMean[e] == null) e--;
+    const qy = r.qMean.slice(0, e + 1), qx = qy.map((_, i) => String(i + 1));
+    out.push(fig('Base quality by sequencing cycle', `Mean Phred score at each position, from 1 in ${r.qStride} mapped reads (${fmt(r.qSampled)} reads).`, { kind: 'line', xl: qx, y: qy, yMin: Math.max(0, Math.floor(Math.min(...qy.filter(v => v != null)) / 5) * 5 - 5), yMax: 42, yfmt: v => String(Math.round(v)), xTitle: 'Cycle', tip: i => `<b>Cycle ${i + 1}</b><br>Mean quality ${qy[i] == null ? '–' : qy[i].toFixed(1)}` }));
+    const [s, e2] = trimRange(r.meanQHist);
+    const mx = [], my = [];
+    for (let i = s; i <= e2; i++) { mx.push(String(i)); my.push(r.meanQHist[i]); }
+    out.push(fig('Mean quality per read', 'Reads by their average Phred score (Q30 = 1 error in 1,000 bases).', { kind: 'bar', xl: mx, y: my, xTitle: 'Mean Phred quality', cls: i => (+mx[i] < 20 ? 'mk2' : 'mk'), tip: i => `<b>Q${mx[i]}</b><br>${fmt(my[i])} sampled reads (${pct(my[i], r.qSampled)})` }));
+    const gx = r.gcHist.map((_, i) => String(i));
+    out.push(fig('GC content per read', 'A second peak or a strong shoulder can signal contamination or rRNA.', { kind: 'line', xl: gx, y: r.gcHist, xTitle: '% GC', xticks: [0, 20, 40, 60, 80, 100].map(v => ({ i: v, t: v + '%' })), tip: i => `<b>${i}% GC</b><br>${fmt(r.gcHist[i])} sampled reads` }));
+  }
+  if (sum(r.tlenHist) > 0) {
+    const tot = sum(r.tlenHist), body = r.tlenHist.slice(0, 201), bt = sum(body);
+    let acc = 0, e = 200;
+    for (let i = 0; i < body.length; i++) { acc += body[i]; if (acc / Math.max(1, bt) >= 0.95) { e = i; break; } }
+    e = Math.min(200, Math.max(e + 5, 30));
+    const beyond = tot - sum(r.tlenHist.slice(0, e + 1));
+    const tx = [], ty = [];
+    for (let i = 0; i <= e; i++) { tx.push(String(i * 10)); ty.push(r.tlenHist[i]); }
+    let med = 0; acc = 0;
+    for (let i = 0; i < r.tlenHist.length; i++) { acc += r.tlenHist[i]; if (acc >= tot / 2) { med = i * 10 + 5; break; } }
+    out.push(fig('Insert size (template length)', `Genomic span of properly paired fragments; median about ${fmt(med)} bp. ${beyond ? fmt(beyond) + ' pairs (' + pct(beyond, tot) + ') span more than ' + fmt((e + 1) * 10) + ' bp and are off the chart, mostly fragments that cross an intron.' : ''}`, { kind: 'bar', xl: tx, y: ty, xTitle: 'Bases (bins of 10)', tip: i => `<b>${esc(tx[i])}–${i * 10 + 9} bp</b><br>${fmt(ty[i])} pairs (${pct(ty[i], tot)})` }));
+  }
+  if (r.nmReads) {
+    const [, e] = trimRange(r.nmHist);
+    const nx = [], ny = [];
+    for (let i = 0; i <= Math.max(e, 3); i++) { nx.push(i === 21 ? '21+' : String(i)); ny.push(r.nmHist[i]); }
+    out.push(fig('Edit distance to the reference (NM tag)', 'Mismatches plus inserted and deleted bases per read.', { kind: 'bar', xl: nx, y: ny, xTitle: 'Edits', tip: i => `<b>${esc(nx[i])} edits</b><br>${fmt(ny[i])} reads (${pct(ny[i], r.nmReads)})` }));
+  }
+  const comp = [
+    ['Reads with soft-clipped ends', pct(r.softclipReads, r.pm), 'Often adapter read-through or low-quality ends; STAR soft-clips by default.'],
+    ['Soft-clipped bases', pct(r.softBases, r.alnBases + r.softBases + r.insBases), 'Share of all read bases that were not aligned.'],
+    ['Reads with insertions or deletions', pct(r.indelReads, r.pm), ''],
+    ['Insertions per 100 aligned bases', (100 * r.insBases / Math.max(1, r.alnBases)).toFixed(3), ''],
+    ['Deletions per 100 aligned bases', (100 * r.delBases / Math.max(1, r.alnBases)).toFixed(3), ''],
+    r.nmReads ? ['Edits per 100 aligned bases (NM)', (100 * r.nmSum / Math.max(1, r.alnBases)).toFixed(3), 'Includes mismatches, SNPs and indels.'] : null,
+    ['Reads on the forward strand', pct(r.fwd, r.pm), 'Close to 50% for both stranded and unstranded libraries, since genes sit on both strands.'],
+    ['Aligned bases', fmtC(r.alnBases), '']].filter(Boolean);
+  return `<div class="grid2">${out.join('')}</div>
+    <div><h3>Alignment details</h3><div class="scroll"><table class="stack"><thead><tr><th>Measure</th><th class="n">Value</th><th>Notes</th></tr></thead><tbody>
+    ${comp.map(([a, b, c]) => `<tr><td>${esc(a)}</td><td class="n">${esc(b)}</td><td class="mute">${esc(c)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="small mute" style="margin-top:10px">All figures use primary, mapped, QC-passed alignments (${fmt(r.pm)} reads).</p></div>`;
+}
+
+// ----- splicing -----
+function juncLabel(r, i) { const nm = S.hdr.refs[r.junc.ref[i]].name; return `${nm}:${fmt(r.junc.s[i] + 1)}-${fmt(r.junc.e[i])}`; }
+function splicingHtml(r) {
+  const J = r.junc, hasA = !!r.annot;
+  const ge5 = (r.jCountHist[3] + r.jCountHist[4] + r.jCountHist[5] + r.jCountHist[6]);
+  const stat = [
+    ['Spliced reads', pct(r.spliced, r.pm), fmt(r.spliced) + ' of ' + fmtC(r.pm) + ' mapped'],
+    ['Distinct junctions', fmt(r.nJunctions), fmt(ge5) + ' with 5 or more reads'],
+    ['Junction-spanning alignments', fmtC(r.jReads), (r.jReads / Math.max(1, r.spliced)).toFixed(2) + ' junctions per spliced read'],
+    hasA ? ['Known junctions', pct(r.jAnnD, r.nJunctions), pct(r.jAnnR, r.jReads) + ' of junction reads'] : null].filter(Boolean);
+  const ix = r.intronHist, ixl = ix.map((_, i) => fmtLen(Math.round(Math.pow(10, 1 + i / 20))));
+  const ic = fig('Intron length', 'Length of the gap (N in the CIGAR) for every junction crossing, log scale.', { kind: 'bar', xl: ixl, y: ix, xTitle: 'Intron length', xticks: [0, 20, 40, 60, 80, 100].map(i => ({ i, t: ['10 bp', '100 bp', '1 kb', '10 kb', '100 kb', '1 Mb'][i / 20] })),
+    tip: i => `<b>${esc(fmtLen(Math.round(Math.pow(10, 1 + i / 20))))}–${esc(fmtLen(Math.round(Math.pow(10, 1 + (i + 1) / 20))))}</b><br>${fmt(ix[i])} junction crossings` });
+  const hl = ['1', '2', '3–4', '5–9', '10–49', '50–99', '100+'];
+  const hc = fig('Reads per junction', 'Junctions seen once are often alignment noise; real junctions usually have several supporting reads.', { kind: 'bar', xl: hl, y: r.jCountHist, xTitle: 'Supporting reads', tip: i => `<b>${hl[i]} reads</b><br>${fmt(r.jCountHist[i])} junctions (${pct(r.jCountHist[i], r.nJunctions)})` });
+  const [, ne] = trimRange(r.nNHist, 1);
+  const nx = [], ny = [];
+  for (let i = 1; i <= Math.max(2, ne); i++) { nx.push(i === 10 ? '10+' : String(i)); ny.push(r.nNHist[i]); }
+  const nc = fig('Junctions per spliced read', 'Longer reads cross more exon–exon boundaries.', { kind: 'bar', xl: nx, y: ny, xTitle: 'Junctions in the read', tip: i => `<b>${nx[i]} junction${nx[i] === '1' ? '' : 's'}</b><br>${fmt(ny[i])} reads` });
+  COPY.junc = () => 'chrom\tintron_start\tintron_end\tlength\treads\tunique_reads\tstrand' + (hasA ? '\tannotated' : '') + '\n' + J.s.map((s, i) => [S.hdr.refs[J.ref[i]].name, s + 1, J.e[i], J.e[i] - s, J.n[i], J.u[i], J.strand[i] || '.'].concat(hasA ? [J.ann[i] ? 'yes' : 'no'] : []).join('\t')).join('\n');
+  COPY.juncCsv = () => COPY.junc().replace(/\t/g, ',');
+  return `<div class="statrow">${stat.map(([l, v, s]) => `<div><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div><div class="l">${esc(s)}</div></div>`).join('')}</div>
+    ${r.spliced === 0 ? '<div class="callout warn">No spliced alignments were found, so the charts below are empty. See the note on the Overview tab.</div>' : ''}
+    <div class="grid2">${ic}${hc}${nc}
+      <div class="card"><h4>Junction strand</h4><p class="sub">From the aligner's XS tag (or the annotation when XS is missing). Junction strand is the gene's strand, independent of the library type.</p>
+      ${segbar([{ name: 'Plus', v: r.jStrand[0], c: 'var(--s1)' }, { name: 'Minus', v: r.jStrand[1], c: 'var(--s2)' }, { name: 'Unknown', v: r.jStrand[2], c: 'var(--mute)' }])}
+      ${hasA ? `<h4 style="margin-top:16px">Known vs novel</h4><p class="sub">Junctions whose exact intron is in the annotation, weighted by reads.</p>${segbar([{ name: 'Annotated', v: r.jAnnR, c: 'var(--s1)' }, { name: 'Novel', v: r.jReads - r.jAnnR, c: 'var(--s5)' }])}` : ''}</div></div>
+    <div class="card"><h3>Junctions</h3><p class="sub">The ${fmt(J.s.length)} best-supported junctions${r.nJunctions > J.s.length ? ' of ' + fmt(r.nJunctions) : ''}. Coordinates are the first and last intron base, 1-based, as in STAR's SJ.out.tab. Click a row to open it in the browser.</p>
+      <div class="toolbar"><input type="search" id="jq" placeholder="Filter by chromosome or position" value="${esc(S.juncQ)}" aria-label="Filter junctions"><button class="btn sm" data-copy="junc">Copy table</button><button class="btn sm" data-save="junctions.csv|juncCsv">Download CSV</button></div>
+      <div id="jtable"></div></div>`;
+}
+function bindJunctions(el) {
+  const r = S.res, J = r.junc;
+  const draw = () => {
+    const q = S.juncQ.trim().toLowerCase().replace(/,/g, '');
+    const idx = [];
+    for (let i = 0; i < J.s.length; i++) {
+      if (q) { const nm = S.hdr.refs[J.ref[i]].name.toLowerCase(); if (!(nm + ':' + (J.s[i] + 1) + '-' + J.e[i]).includes(q)) continue; }
+      idx.push(i);
+    }
+    const shown = idx.slice(0, S.juncN);
+    $('#jtable').innerHTML = `<div class="scroll"><table class="stack"><thead><tr><th>Intron</th><th class="n">Length</th><th class="n">Reads</th><th class="n">Unique</th><th>Strand</th>${r.annot ? '<th>Annotated</th>' : ''}</tr></thead><tbody>
+      ${shown.map(i => `<tr class="click" data-click="locus|${esc(S.hdr.refs[J.ref[i]].name + ':' + Math.max(1, J.s[i] - 300) + '-' + (J.e[i] + 300))}" tabindex="0"><td class="mono">${esc(juncLabel(r, i))}</td><td class="n">${fmtLen(J.e[i] - J.s[i])}</td><td class="n">${fmt(J.n[i])}</td><td class="n">${fmt(J.u[i])}</td><td>${J.strand[i] || '·'}</td>${r.annot ? `<td>${J.ann[i] ? 'yes' : '<b>novel</b>'}</td>` : ''}</tr>`).join('')}</tbody></table></div>
+      <div class="pager"><span>${fmt(shown.length)} of ${fmt(idx.length)} shown</span>${idx.length > shown.length ? '<button class="btn sm" id="jmore">Show 200 more</button>' : ''}</div>`;
+    $$('[data-click]', $('#jtable')).forEach(n => { n.onclick = () => openLocus(n.dataset.click.split('|')[1]); n.onkeydown = e => { if (e.key === 'Enter') openLocus(n.dataset.click.split('|')[1]); }; });
+    if ($('#jmore')) $('#jmore').onclick = () => { S.juncN += 200; draw(); };
+  };
+  $('#jq').oninput = e => { S.juncQ = e.target.value; S.juncN = 100; draw(); };
+  draw();
+}
+
+// ----- chromosomes -----
+function chromsHtml(r) {
+  const refs = S.hdr.refs;
+  let items = refs.map((x, i) => ({ i, name: x.name, len: x.len, reads: r ? r.refReads[i] : S.baiInfo.mapped[i], uniq: r ? r.refUniq[i] : null }));
+  const totR = sum(items.map(x => Math.max(0, x.reads))), genome = sum(refs.map(x => x.len));
+  const avg = totR / genome;
+  if (S.chromSort === 'reads') items.sort((a, b) => b.reads - a.reads);
+  let other = null;
+  if (items.length > 60) {
+    const keep = [...items].sort((a, b) => b.reads - a.reads).slice(0, 50);
+    const set = new Set(keep.map(k => k.i));
+    const rest = items.filter(x => !set.has(x.i));
+    other = { n: rest.length, reads: sum(rest.map(x => x.reads)), len: sum(rest.map(x => x.len)) };
+    items = items.filter(x => set.has(x.i));
+  }
+  const rowsHtml = rows(items.map(x => ({ name: x.name, value: Math.max(0, x.reads), label: fmtC(Math.max(0, x.reads)), sub: pct(x.reads, totR), title: `${x.name}: ${fmt(x.reads)} reads, ${fmtLen(x.len)}, ${(x.reads / Math.max(1, x.len) * 1e6).toFixed(0)} reads per Mb (${(x.reads / Math.max(1, x.len) / Math.max(1e-12, avg)).toFixed(2)}× the genome average)`, click: r && r.sorted || S.baiInfo ? 'locus|' + x.name : null })));
+  const src = r ? 'Primary, mapped, QC-passed reads from the scan.' : 'Mapped alignment counts stored in the .bai index (includes secondary alignments). Scan results replace these when ready.';
+  const dens = r ? fig('Read density along the genome', `Read starts per ${fmtLen(r.gbinSize)} window, log scale. Tall narrow spikes are usually very highly expressed genes, rRNA or mitochondrial loci. Click to open a window in the browser.`, { draw: drawGenome }, 'tall') : '';
+  return `${dens}
+    <div class="card"><div class="toolbar" style="justify-content:space-between"><div><h3 style="margin:0">Reads per reference</h3><p class="sub">${esc(src)}${r && r.partial ? ' Partial scan: later references may be missing.' : ''}</p></div>
+      <div class="toolbar"><label class="chk"><input type="radio" name="cs" value="order" ${S.chromSort === 'order' ? 'checked' : ''}> File order</label><label class="chk"><input type="radio" name="cs" value="reads" ${S.chromSort === 'reads' ? 'checked' : ''}> Most reads</label></div></div>
+      ${rowsHtml}${other ? `<p class="small mute">${fmt(other.n)} smaller references (${fmtLen(other.len)}) hold ${fmt(other.reads)} reads (${pct(other.reads, totR)}).</p>` : ''}
+      ${r ? `<p class="small mute">Hover a row for reads per Mb compared with the genome average (${fmt(avg * 1e6)} reads per Mb).</p>` : ''}</div>`;
+}
+function bindChroms(el) { $$('input[name=cs]', el).forEach(i => i.onchange = () => { S.chromSort = i.value; renderPanel(); }); }
+const probe = document.createElement('span');
+probe.style.display = 'none';
+document.body.appendChild(probe);
+function cssColor(v) { probe.style.color = v; return getComputedStyle(probe).color; }
+function setupCanvas(cv, W, H) {
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  const g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return g;
+}
+function drawGenome(el) {
+  if (!S.res || !S.hdr) return;
+  const r = S.res, refs = S.hdr.refs;
+  const W = el.clientWidth, H = el.clientHeight;
+  if (!W) return;
+  let cv = el.querySelector('canvas');
+  if (!cv) { cv = document.createElement('canvas'); el.appendChild(cv); }
+  cv.style.position = 'absolute'; cv.style.inset = '0';
+  const g = setupCanvas(cv, W, H);
+  // keep references large enough to see; fold the rest
+  const genome = sum(refs.map(x => x.len));
+  let show = refs.map((x, i) => i).filter(i => refs[i].len >= genome * 0.002 || r.refReads[i] > r.pm * 0.01);
+  if (show.length > 80) show = show.sort((a, b) => refs[b].len - refs[a].len).slice(0, 80).sort((a, b) => a - b);
+  const tot = sum(show.map(i => refs[i].len));
+  const m = { l: 44, r: 8, t: 8, b: 30 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const bs = r.gbinSize;
+  let vmax = 0;
+  for (const i of show) for (const v of r.gbins[i]) if (v > vmax) vmax = v;
+  const logY = el.dataset.log !== '0';
+  const yv = v => logY ? Math.log10(1 + v) / Math.log10(1 + vmax) : v / vmax;
+  const ink = cssColor('var(--mute)'), line = cssColor('var(--line)'), c1 = cssColor('var(--s1)'), soft = cssColor('var(--soft)');
+  g.clearRect(0, 0, W, H);
+  g.font = '12px ' + getComputedStyle(document.body).fontFamily;
+  const spans = [];
+  let x0 = m.l;
+  show.forEach((i, k) => {
+    const w = refs[i].len / tot * pw;
+    if (k % 2 === 1) { g.fillStyle = soft; g.fillRect(x0, m.t, w, ph); }
+    spans.push({ i, x0, w });
+    x0 += w;
+  });
+  // y ticks
+  g.fillStyle = ink; g.strokeStyle = line; g.lineWidth = 1; g.textAlign = 'right';
+  const tv = logY ? [1, 10, 100, 1e3, 1e4, 1e5, 1e6, 1e7].filter(v => v <= vmax) : [0, vmax / 2, vmax];
+  for (const v of [0, ...tv]) { const y = m.t + ph - yv(v) * ph; g.beginPath(); g.moveTo(m.l, Math.round(y) + .5); g.lineTo(W - m.r, Math.round(y) + .5); g.stroke(); g.fillText(fmtC(v), m.l - 6, y + 4); }
+  g.fillStyle = c1;
+  for (const sp of spans) {
+    const a = r.gbins[sp.i], n = a.length, len = refs[sp.i].len;
+    const pxPerBin = sp.w * bs / len;
+    if (pxPerBin >= 1) {
+      for (let b = 0; b < n; b++) { if (!a[b]) continue; const h = yv(a[b]) * ph; g.fillRect(sp.x0 + b * pxPerBin, m.t + ph - h, Math.max(1, pxPerBin - (pxPerBin > 3 ? 1 : 0)), h); }
+    } else {
+      const npx = Math.max(1, Math.floor(sp.w));
+      for (let p = 0; p < npx; p++) {
+        let mx = 0;
+        for (let b = Math.floor(p / pxPerBin); b < Math.min(n, Math.floor((p + 1) / pxPerBin)); b++) if (a[b] > mx) mx = a[b];
+        if (mx) { const h = yv(mx) * ph; g.fillRect(sp.x0 + p, m.t + ph - h, 1, h); }
+      }
+    }
+  }
+  g.fillStyle = ink; g.textAlign = 'center';
+  let lastR = -1e9;
+  for (const sp of spans) {
+    const lab = refs[sp.i].name.replace(/^chr/i, ''), tw = g.measureText(lab).width;
+    const cx = sp.x0 + sp.w / 2;
+    if (cx - tw / 2 > lastR + 4 && sp.w > 6) { g.fillText(lab, cx, H - m.b + 18); lastR = cx + tw / 2; }
+  }
+  cv.onmousemove = e => {
+    const bx = cv.getBoundingClientRect(), x = e.clientX - bx.left;
+    const sp = spans.find(s => x >= s.x0 && x < s.x0 + s.w);
+    if (!sp) { hideTip(); return; }
+    const len = refs[sp.i].len, pos = Math.floor((x - sp.x0) / sp.w * len), b = Math.floor(pos / bs);
+    showTip(e, `<b>${esc(refs[sp.i].name)}:${fmt(b * bs + 1)}-${fmt(Math.min(len, (b + 1) * bs))}</b><br>${fmt(r.gbins[sp.i][b] || 0)} read starts<br><span style="opacity:.75">${esc(refs[sp.i].name)} total: ${fmt(r.refReads[sp.i])}</span>`);
+  };
+  cv.onmouseleave = hideTip;
+  cv.onclick = e => {
+    const bx = cv.getBoundingClientRect(), x = e.clientX - bx.left;
+    const sp = spans.find(s => x >= s.x0 && x < s.x0 + s.w);
+    if (!sp || !(r.sorted || S.baiInfo)) return;
+    const len = refs[sp.i].len, pos = Math.floor((x - sp.x0) / sp.w * len), b = Math.floor(pos / bs);
+    openLocus(`${refs[sp.i].name}:${b * bs + 1}-${Math.min(len, (b + 1) * bs)}`);
+  };
+  cv.style.cursor = r.sorted || S.baiInfo ? 'pointer' : 'default';
+}
+
+// ----- genes -----
+function genesHtml(r) {
+  if (!S.annot) return `<div class="empty"><h3>Add a gene annotation</h3><p class="mute">Drop a GTF, GFF3 or BED file (gzipped is fine) that matches the genome build your reads were aligned to. You'll get read counts per gene in all three strand modes, the library's strandedness, the share of reads in exons, introns and between genes, and biotype and rRNA breakdowns.</p><p class="mute">Chromosome names are reconciled automatically, so an Ensembl annotation (1, 2, MT) works with a UCSC-style BAM (chr1, chr2, chrM).</p><button class="btn primary" id="annBtn">Choose annotation file</button></div>`;
+  const a = S.annot;
+  const head = `<p class="small mute">${esc(a.name)} · ${fmt(a.nGenes)} genes · ${fmt(a.nTx)} transcripts · ${fmt(a.nIntrons)} distinct introns · ${esc((a.fmt || '').toUpperCase())}</p>`;
+  if (!r) return head + (S.scanning ? '<div class="empty"><h3>Counting reads…</h3><p class="mute">Gene counts appear when the scan finishes.</p></div>' : '');
+  if (!r.annot) return head + `<div class="callout">The annotation was added after this scan. <button class="btn sm" id="rescan3">Re-scan to count reads per gene</button></div>`;
+  const g = r.annot.ga, s = inferStrand(r), mode = S.strandMode ?? 0, gr = geneRows(), G = a.genes, pe = r.flag.paired > 0, unit = pe ? 'fragments' : 'reads';
+  const modeNames = ['Unstranded', 'Forward (sense)', 'Reverse (antisense)'];
+  const asum = [
+    { name: 'Assigned', value: g.assigned[mode], color: 'var(--s1)' }, { name: 'No feature', value: g.noFeature[mode], color: 'var(--s4)' },
+    { name: 'Ambiguous', value: g.ambiguous[mode], color: 'var(--s3)' }, { name: 'Multi-mapping', value: g.multi, color: 'var(--s7)' },
+    { name: 'Unmapped', value: g.unmapped, color: 'var(--s8)' }].concat(r.opts.skipDup ? [{ name: 'Duplicate', value: g.dup, color: 'var(--s5)' }] : []);
+  const cls = g.exonic + g.intronic + g.intergenic;
+  // biotypes
+  let bt = '';
+  if (G.type.some(Boolean) && gr.tot) {
+    const m = new Map();
+    gr.c.forEach((v, i) => { const t = G.type[i] || 'unspecified'; m.set(t, (m.get(t) || 0) + v); });
+    const it = [...m].filter(x => x[1] > 0).sort((x, y) => y[1] - x[1]);
+    const top = it.slice(0, 10), rest = sum(it.slice(10).map(x => x[1]));
+    if (rest) top.push(['other types', rest]);
+    bt = `<div class="card"><h3>Counts by gene biotype</h3><p class="sub">Share of assigned ${unit}. rRNA and Mt_rRNA should be small after poly-A selection or rRNA depletion.</p>${rows(top.map(([t, v]) => ({ name: t.replace(/_/g, ' '), value: v, label: pct(v, gr.tot), sub: fmtC(v), color: /rRNA/i.test(t) ? 'var(--s2)' : '' })), { max: gr.tot })}</div>`;
+  }
+  const order = gr.c.map((v, i) => i).filter(i => gr.c[i] > 0).sort((x, y) => gr.c[y] - gr.c[x]);
+  const top20 = order.slice(0, 20);
+  const det1 = order.length, det10 = order.filter(i => gr.c[i] >= 10).length;
+  COPY.counts = () => countsTable('\t');
+  COPY.countsCsv = () => countsTable(',');
+  return head + `
+    <div class="strand-card">
+      <div><div class="small mute">Library strandedness, inferred from ${fmt(s.n)} ${unit} on single-strand genes</div><div class="big">${esc(s.label)}</div>
+        <p style="margin-top:8px">${esc(s.kind)}</p>
+        ${segbar([{ name: (pe ? 'Read 1 ' : '') + 'same strand as gene', v: g.strSense, c: 'var(--s1)' }, { name: (pe ? 'Read 1 ' : '') + 'opposite strand', v: g.strAnti, c: 'var(--s2)' }])}</div>
+      <dl class="kv"><dt>featureCounts</dt><dd class="mono">-s ${esc(s.fc)}</dd><dt>htseq-count</dt><dd class="mono">--stranded ${esc(s.htseq)}</dd><dt>Salmon</dt><dd class="mono">--libType ${esc(s.salmon)}</dd><dt>RSeQC</dt><dd>${pe ? '"1++,1--,2+-,2-+"' : '"++,--"'} = ${(100 * s.f).toFixed(1)}%</dd>
+        <dt>Count with</dt><dd><select id="smode" aria-label="Strand mode for counting">${modeNames.map((n, i) => `<option value="${i}" ${i === mode ? 'selected' : ''}>${n}${i === s.mode && !s.weak ? ' (inferred)' : ''}</option>`).join('')}</select></dd></dl>
+    </div>
+    <div class="grid2">
+      <div class="card"><h3>Counting summary</h3><p class="sub">${pe ? 'Fragments (read pairs) are counted once, using read 1 or the only mapped mate.' : 'Each read counted once.'} Uniquely mapped reads only; a ${pe ? 'fragment' : 'read'} counts toward a gene when its aligned bases overlap that gene's exons and no other gene's, as featureCounts and htseq-count (union) do.</p>
+        ${rows(asum.map(x => ({ ...x, label: pct(x.value, g.fragments), sub: fmtC(x.value) })), { max: g.fragments })}</div>
+      <div class="card"><h3>Where uniquely mapped ${unit} fall</h3><p class="sub">Exonic: overlaps an exon of any gene. Intronic: inside a gene but no exon. Intergenic: outside all genes.</p>
+        ${segbar([{ name: 'Exonic', v: g.exonic, c: 'var(--s1)' }, { name: 'Intronic', v: g.intronic, c: 'var(--s3)' }, { name: 'Intergenic', v: g.intergenic, c: 'var(--s4)' }])}
+        ${g.otherChr ? `<p class="small mute">${fmt(g.otherChr)} were on references missing from the annotation and are counted as intergenic.</p>` : ''}
+        <div class="statrow" style="border:0;margin-top:8px"><div><div class="l">Genes with ≥ 1 ${unit.slice(0, -1)}</div><div class="v">${fmt(det1)}</div></div><div><div class="l">Genes with ≥ 10</div><div class="v">${fmt(det10)}</div></div><div><div class="l">Top 10 genes' share</div><div class="v">${pct(sum(order.slice(0, 10).map(i => gr.c[i])), gr.tot)}</div></div></div></div>
+      <div class="card"><h3>Most highly counted genes</h3><p class="sub">Share of all assigned ${unit}. Click a gene to view it.</p>${rows(top20.map(i => ({ name: G.name[i], value: gr.c[i], label: pct(gr.c[i], gr.tot), sub: fmtC(gr.c[i]), click: 'gene|' + i, title: G.name[i] + ' (' + G.id[i] + ') ' + (G.type[i] || '') })), { max: gr.c[top20[0]] || 1 })}</div>
+      ${bt}
+    </div>
+    <div class="card"><h3>Gene table</h3><p class="sub">${modeNames[mode]} counts. Length is the gene's total exonic length (merged across transcripts); TPM uses it. CPM = counts per million assigned ${unit}.</p>
+      <div class="toolbar"><input type="search" id="gq" placeholder="Search gene name, ID or biotype" value="${esc(S.geneQ)}" aria-label="Search genes"><button class="btn sm" data-copy="counts">Copy table</button><button class="btn sm" data-save="gene_counts.csv|countsCsv">Download CSV</button></div>
+      <div id="gtable"></div></div>`;
+}
+function countsTable(sep) {
+  const G = S.annot.genes, gr = geneRows();
+  const q = v => (sep === ',' && /[",]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : v);
+  const lines = [['gene_id', 'gene_name', 'biotype', 'chrom', 'start', 'end', 'strand', 'exonic_length', 'count', 'cpm', 'tpm'].join(sep)];
+  for (let i = 0; i < G.id.length; i++) {
+    const c = gr.c[i], tpm = G.len[i] ? (c / (G.len[i] / 1000)) / gr.rpk * 1e6 : 0;
+    lines.push([q(G.id[i]), q(G.name[i]), q(G.type[i] || ''), q(G.chr[i]), G.start[i] + 1, G.end[i], '+-.'[G.strand[i]], G.len[i], c, (c / Math.max(1, gr.tot) * 1e6).toFixed(3), tpm.toFixed(3)].join(sep));
+  }
+  return lines.join('\n');
+}
+function bindGenes(el) {
+  if ($('#annBtn')) $('#annBtn').onclick = () => fileIn.click();
+  if ($('#rescan3')) $('#rescan3').onclick = () => startScan();
+  if (!$('#gtable')) return;
+  $('#smode').onchange = e => { S.strandMode = +e.target.value; renderKpis(); renderPanel(); };
+  const G = S.annot.genes, gr = geneRows();
+  const tpm = i => (G.len[i] ? (gr.c[i] / (G.len[i] / 1000)) / gr.rpk * 1e6 : 0);
+  const draw = () => {
+    const q = S.geneQ.trim().toLowerCase();
+    let idx = [];
+    for (let i = 0; i < G.id.length; i++) if (!q || String(G.name[i]).toLowerCase().includes(q) || String(G.id[i]).toLowerCase().includes(q) || String(G.type[i]).toLowerCase() === q) idx.push(i);
+    const k = S.geneSort.k, d = S.geneSort.d;
+    const key = { count: i => gr.c[i], tpm, name: i => String(G.name[i]).toLowerCase(), len: i => G.len[i], type: i => G.type[i] || '' }[k];
+    idx.sort((x, y) => { const a = key(x), b = key(y); return (a < b ? -1 : a > b ? 1 : 0) * d; });
+    const P = 50, pages = Math.max(1, Math.ceil(idx.length / P));
+    S.genePage = Math.min(S.genePage, pages - 1);
+    const sh = idx.slice(S.genePage * P, S.genePage * P + P);
+    const th = (k2, label, n) => `<th class="sort${n ? ' n' : ''}" data-k="${k2}" aria-sort="${S.geneSort.k === k2 ? (S.geneSort.d > 0 ? 'ascending' : 'descending') : 'none'}">${label}${S.geneSort.k === k2 ? (S.geneSort.d > 0 ? ' ↑' : ' ↓') : ''}</th>`;
+    $('#gtable').innerHTML = `<div class="scroll"><table class="stack"><thead><tr>${th('name', 'Gene')}<th>ID</th>${th('type', 'Biotype')}<th>Location</th>${th('len', 'Length', 1)}${th('count', 'Count', 1)}<th class="n">CPM</th>${th('tpm', 'TPM', 1)}</tr></thead><tbody>
+      ${sh.map(i => `<tr class="click" data-g="${i}" tabindex="0"><td><b>${esc(G.name[i])}</b></td><td class="mono small">${esc(G.id[i])}</td><td>${esc((G.type[i] || '').replace(/_/g, ' '))}</td><td class="mono small">${esc(G.chr[i])}:${fmt(G.start[i] + 1)}-${fmt(G.end[i])} ${'+-·'[G.strand[i]]}</td><td class="n">${fmtLen(G.len[i])}</td><td class="n">${fmt(gr.c[i])}</td><td class="n">${(gr.c[i] / Math.max(1, gr.tot) * 1e6).toFixed(1)}</td><td class="n">${tpm(i).toFixed(1)}</td></tr>`).join('')}</tbody></table></div>
+      <div class="pager"><button class="btn sm" id="gprev" ${S.genePage ? '' : 'disabled'}>Previous</button><span>Page ${S.genePage + 1} of ${fmt(pages)} · ${fmt(idx.length)} genes</span><button class="btn sm" id="gnext" ${S.genePage < pages - 1 ? '' : 'disabled'}>Next</button></div>`;
+    $$('th.sort', $('#gtable')).forEach(t => t.onclick = () => { const k2 = t.dataset.k; S.geneSort = { k: k2, d: S.geneSort.k === k2 ? -S.geneSort.d : (k2 === 'name' || k2 === 'type' ? 1 : -1) }; S.genePage = 0; draw(); });
+    $$('tr[data-g]', $('#gtable')).forEach(t => { t.onclick = () => openGene(+t.dataset.g); t.onkeydown = e => { if (e.key === 'Enter') openGene(+t.dataset.g); }; });
+    $('#gprev').onclick = () => { S.genePage--; draw(); };
+    $('#gnext').onclick = () => { S.genePage++; draw(); };
+  };
+  $('#gq').oninput = e => { S.geneQ = e.target.value; S.genePage = 0; draw(); };
+  draw();
+}
+
+// ----- header -----
+function headerHtml() {
+  const h = S.hdr;
+  COPY.header = () => h.text;
+  const refsShown = h.refs.slice(0, 300);
+  return `<div class="grid2">
+    <div class="card"><h3>File</h3><dl class="kv">
+      <dt>Format version</dt><dd>${esc(h.hd.VN || '–')}</dd><dt>Sort order</dt><dd>${esc(h.hd.SO || 'unspecified')}${S.res ? (S.res.sorted ? ' (checked: sorted)' : ' (checked: not sorted by coordinate)') : ''}</dd>
+      ${h.hd.GO ? `<dt>Grouping</dt><dd>${esc(h.hd.GO)}</dd>` : ''}<dt>References</dt><dd>${fmt(h.refs.length)} totalling ${fmtLen(sum(h.refs.map(x => x.len)))}</dd>
+      <dt>Index</dt><dd>${S.bai ? esc(S.bai.name) : S.res && S.res.sorted ? 'Built in memory during the scan' : 'None'}</dd><dt>End-of-file marker</dt><dd>${h.eofOk ? 'Present' : 'Missing (file may be truncated)'}</dd></dl>
+      ${h.rg.length ? `<h3 style="margin-top:20px">Read groups</h3><div class="scroll"><table><thead><tr><th>ID</th><th>Sample</th><th>Library</th><th>Platform</th><th>Unit</th></tr></thead><tbody>${h.rg.map(g => `<tr><td>${esc(g.ID)}</td><td>${esc(g.SM || '')}</td><td>${esc(g.LB || '')}</td><td>${esc(g.PL || '')}</td><td>${esc(g.PU || '')}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${h.co.length ? `<h3 style="margin-top:20px">Comments</h3>${h.co.slice(0, 50).map(c => `<p class="small">${esc(c)}</p>`).join('')}` : ''}</div>
+    <div class="card"><h3>Programs that wrote this file</h3>${h.pg.length ? h.pg.map(p => `<div style="margin-bottom:14px"><b>${esc(p.PN || p.ID)}</b> <span class="mute">${esc(p.VN || '')}</span>${p.CL ? `<pre style="margin-top:6px;max-height:160px;white-space:pre-wrap;word-break:break-all">${esc(p.CL)}</pre>` : ''}</div>`).join('') : '<p class="mute">No @PG lines.</p>'}</div>
+  </div>
+  <div class="card"><h3>References</h3><div class="scroll" style="max-height:420px;overflow-y:auto"><table><thead><tr><th>Name</th><th class="n">Length</th>${S.res ? '<th class="n">Mapped reads</th>' : ''}</tr></thead><tbody>${refsShown.map((x, i) => `<tr><td class="mono">${esc(x.name)}</td><td class="n">${fmt(x.len)}</td>${S.res ? `<td class="n">${fmt(S.res.refReads[i])}</td>` : ''}</tr>`).join('')}</tbody></table></div>${h.refs.length > 300 ? `<p class="small mute">First 300 of ${fmt(h.refs.length)} shown.</p>` : ''}</div>
+  <details class="card"><summary style="cursor:pointer;padding:10px 0"><b>Raw header text (${fmt(h.text.split('\n').filter(Boolean).length)} lines)</b></summary><div class="toolbar" style="margin:8px 0"><button class="btn sm" data-copy="header">Copy header</button></div><pre>${esc(h.text.length > 400000 ? h.text.slice(0, 400000) + '\n…' : h.text)}</pre></details>`;
+}
+
+// ---------------- copy & download ----------------
+const COPY = {};
+async function copyText(text, btn) {
+  try { await navigator.clipboard.writeText(text); toast('Copied ' + fmt(text.split('\n').length) + ' lines'); }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('Copied'); } catch (_) { toast('Copy was blocked by the browser'); }
+    ta.remove();
+  }
+}
+let DL = null;
+try { if (window.claude && window.claude.use) window.claude.use('downloads').then(x => { DL = x; }).catch(() => {}); } catch (_) {}
+async function saveFile(name, text) {
+  if (DL) {
+    try { const r = await DL.save({ filename: name, data: text }); if (r && r.status === 'saved') toast('Saved ' + name); }
+    catch (e) { if (e && e.code === 'declined') return; toast('Download isn\'t available here; use Copy table instead.'); }
+    return;
+  }
+  if (!window.claude) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    return;
+  }
+  toast('Download isn\'t available here; use Copy table instead.');
+}
+let toastT = 0;
+function toast(t) { let el = $('#toast'); if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); } el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 2600); }
+
+// ---------------- region browser ----------------
+const BR = { refID: null, start: 0, end: 0, data: null, loading: false, seq: 0, colorBy: null, minJ: 2, sel: null, err: '', dragDx: 0 };
+function strandKnown() { const s = S.res && S.res.annot && inferStrand(S.res); return !!(s && !s.weak && (s.mode === 1 || s.mode === 2)); }
+function readPlus(r) {
+  if (BR.colorBy === 'rs') return !(r.f & 16);
+  if (BR.colorBy === 'ts') return (!r.fs) !== (inferStrand(S.res).mode === 2);
+  return !r.fs;
+}
+function canBrowse() { return !!(S.hdr && (S.baiInfo || (S.res && S.res.sorted && S.res.indexed))); }
+function browserHtml() {
+  if (!S.hdr) return '<div class="empty"><h3>Waiting for a BAM file</h3></div>';
+  if (!canBrowse()) {
+    const why = S.scanning ? 'Region browsing starts when the scan finishes (the scan builds an index for sorted files). Add the .bai index to browse right away.'
+      : S.res && !S.res.sorted ? 'This BAM is not sorted by coordinate, so the reads for a region can only be found by reading the whole file. Sort and index it first:'
+      : 'Add the .bai index, or run a scan, to browse regions.';
+    return `<div class="empty"><h3>Region browser</h3><p class="mute">${esc(why)}</p>${S.res && !S.res.sorted && !S.scanning ? '<pre>samtools sort -o sorted.bam in.bam\nsamtools index sorted.bam</pre>' : ''}</div>`;
+  }
+  return `<div class="toolbar" style="justify-content:space-between">
+      <div class="locus"><input type="text" id="locIn" placeholder="${S.annot ? 'Gene name, or chr1:10,000-20,000' : 'chr1:10,000-20,000'}" autocomplete="off" spellcheck="false" aria-label="Locus or gene"><button class="btn primary" id="locGo">Go</button><ul class="sugg" id="sugg" hidden role="listbox"></ul></div>
+      <div class="toolbar"><button class="btn sm" id="bLeft" aria-label="Move left">◀</button><button class="btn sm" id="bOut" aria-label="Zoom out">−</button><button class="btn sm" id="bIn" aria-label="Zoom in">+</button><button class="btn sm" id="bRight" aria-label="Move right">▶</button></div>
+    </div>
+    <div class="toolbar small">
+      <label>Colour reads by <select id="bColor">${strandKnown() ? '<option value="ts">transcript strand (from library type)</option>' : ''}<option value="fs">read 1 strand</option><option value="rs">each read's own strand</option><option value="none">nothing</option></select></label>
+      <label>Hide junctions with fewer than <input type="number" id="bMinJ" min="1" value="${BR.minJ}" style="width:5em"> reads</label>
+      <label class="chk"><input type="checkbox" id="bDup" ${S.opts.skipDup ? 'checked' : ''}> Hide duplicates</label>
+    </div>
+    <div class="bstat" id="bstat"></div>
+    <div class="tracks" id="tracks"><canvas id="cvTop"></canvas><div class="readbox" id="readbox"><canvas id="cvReads"></canvas></div></div>
+    <div class="legend" id="blegend"></div>
+    <div class="readinfo" id="readinfo"></div>`;
+}
+function parseLocus(t) {
+  t = t.trim().replace(/,/g, '');
+  if (!t) return null;
+  const refs = S.hdr.refs;
+  const findRef = n => { let i = refs.findIndex(x => x.name === n); if (i < 0) i = refs.findIndex(x => normChr(x.name) === normChr(n)); return i; };
+  let m = t.match(/^(.+?):(\d+)(?:-(\d+))?$/);
+  if (m) {
+    const i = findRef(m[1]);
+    if (i >= 0) { let s = +m[2], e = m[3] ? +m[3] : s; if (!m[3]) { s -= 1000; e += 1000; } if (e < s) [s, e] = [e, s]; return { refID: i, start: Math.max(0, s - 1), end: Math.min(refs[i].len, e) }; }
+  }
+  const i = findRef(t);
+  if (i >= 0) return { refID: i, start: 0, end: Math.min(refs[i].len, 50000) };
+  if (S.geneIndex) { const g = S.geneIndex.get(t.toLowerCase()); if (g !== undefined) return geneLocus(g); }
+  return null;
+}
+function geneLocus(gi) {
+  const G = S.annot.genes, refs = S.hdr.refs;
+  const i = refs.findIndex(x => normChr(x.name) === G.chr[gi]);
+  if (i < 0) return null;
+  const pad = Math.max(200, Math.round((G.end[gi] - G.start[gi]) * 0.08));
+  return { refID: i, start: Math.max(0, G.start[gi] - pad), end: Math.min(refs[i].len, G.end[gi] + pad) };
+}
+function openLocus(t) { const L = parseLocus(t); if (!L) { toast('Not found: ' + t); return; } Object.assign(BR, L); BR.sel = null; goBrowser(); }
+function openGene(gi) { const L = geneLocus(gi); if (!L) { toast('That gene\'s chromosome is not in the BAM'); return; } Object.assign(BR, L); BR.sel = null; goBrowser(); }
+function goBrowser() { S.tab = 'browser'; renderTabs(); renderPanel(); window.scrollTo({ top: $('#tabs').offsetTop - $('#top').offsetHeight, behavior: 'smooth' }); }
+function initBrowser() {
+  if (!canBrowse()) return;
+  const r = S.res;
+  if (S.annot && r && r.annot) { const gr = geneRows(), G = S.annot.genes; let best = -1; gr.c.forEach((v, i) => { if (G.chr[i] === 'MT' || /rRNA/i.test(G.type[i])) return; if (best < 0 || v > gr.c[best]) best = i; }); const L = best >= 0 && geneLocus(best); if (L) { Object.assign(BR, L); return; } }
+  if (r) {
+    let bi = -1, bb = 0, bv = -1;
+    r.gbins.forEach((a, i) => { if (mitoIdx().includes(i)) return; a.forEach((v, b) => { if (v > bv) { bv = v; bi = i; bb = b; } }); });
+    if (bi >= 0) { const c = bb * r.gbinSize + r.gbinSize / 2; BR.refID = bi; BR.start = Math.max(0, Math.round(c - 10000)); BR.end = Math.min(S.hdr.refs[bi].len, BR.start + 20000); return; }
+  }
+  const i = S.baiInfo ? S.baiInfo.mapped.findIndex(v => v > 0) : 0;
+  BR.refID = Math.max(0, i); BR.start = 0; BR.end = Math.min(S.hdr.refs[BR.refID].len, 20000);
+}
+function bindBrowser(el) {
+  if (!$('#locIn')) return;
+  if (BR.refID == null) initBrowser();
+  const inp = $('#locIn'), sg = $('#sugg');
+  inp.value = locStr();
+  let sel = -1, list = [];
+  const go = () => { sg.hidden = true; const v = sel >= 0 && list[sel] ? list[sel].q : inp.value; openLocusInPlace(v); };
+  const sugg = () => {
+    const q = inp.value.trim().toLowerCase();
+    list = [];
+    if (q.length >= 2 && S.annot) {
+      const G = S.annot.genes;
+      for (let i = 0; i < G.name.length && list.length < 8; i++) if (String(G.name[i]).toLowerCase().startsWith(q) || String(G.id[i]).toLowerCase().startsWith(q)) list.push({ q: G.name[i], t: G.name[i], s: G.chr[i] + ':' + fmt(G.start[i] + 1) });
+    }
+    sel = -1;
+    sg.hidden = !list.length;
+    sg.innerHTML = list.map((x, i) => `<li role="option" data-i="${i}"><span>${esc(x.t)}</span><span class="mute mono small">${esc(x.s)}</span></li>`).join('');
+    $$('li', sg).forEach(li => li.onmousedown = e => { e.preventDefault(); sel = +li.dataset.i; go(); });
+  };
+  inp.oninput = sugg;
+  inp.onkeydown = e => {
+    if (e.key === 'Enter') { e.preventDefault(); go(); }
+    else if (e.key === 'ArrowDown' && list.length) { e.preventDefault(); sel = (sel + 1) % list.length; $$('li', sg).forEach((li, i) => li.classList.toggle('on', i === sel)); }
+    else if (e.key === 'ArrowUp' && list.length) { e.preventDefault(); sel = (sel - 1 + list.length) % list.length; $$('li', sg).forEach((li, i) => li.classList.toggle('on', i === sel)); }
+    else if (e.key === 'Escape') sg.hidden = true;
+  };
+  inp.onblur = () => setTimeout(() => sg.hidden = true, 150);
+  $('#locGo').onclick = go;
+  const w = () => BR.end - BR.start, len = () => S.hdr.refs[BR.refID].len;
+  const setR = (s, e) => { const L = len(); let W = Math.max(40, Math.min(5e6, e - s)); s = Math.max(0, Math.min(L - W, s)); BR.start = Math.round(Math.max(0, s)); BR.end = Math.round(Math.min(L, s + W)); loadRegion(); };
+  $('#bLeft').onclick = () => setR(BR.start - w() * 0.4, BR.end - w() * 0.4);
+  $('#bRight').onclick = () => setR(BR.start + w() * 0.4, BR.end + w() * 0.4);
+  $('#bIn').onclick = () => { const c = (BR.start + BR.end) / 2; setR(c - w() / 4, c + w() / 4); };
+  $('#bOut').onclick = () => { const c = (BR.start + BR.end) / 2; setR(c - w(), c + w()); };
+  if (!BR.colorBy || (BR.colorBy === 'ts' && !strandKnown())) BR.colorBy = strandKnown() ? 'ts' : 'fs';
+  $('#bColor').value = BR.colorBy;
+  $('#bColor').onchange = e => { BR.colorBy = e.target.value; drawBrowser(); };
+  $('#bMinJ').onchange = e => { BR.minJ = Math.max(1, +e.target.value || 1); drawBrowser(); };
+  $('#bDup').onchange = e => { S.opts.skipDup = e.target.checked; loadRegion(); };
+  const top = $('#cvTop');
+  let drag = null;
+  top.onpointerdown = e => { drag = { x: e.clientX, moved: false }; top.setPointerCapture(e.pointerId); top.classList.add('drag'); };
+  top.onpointermove = e => {
+    if (drag) { const dx = e.clientX - drag.x; if (Math.abs(dx) > 3) drag.moved = true; BR.dragDx = dx; drawBrowser(); hideTip(); return; }
+    hoverTop(e);
+  };
+  top.onpointerup = e => {
+    top.classList.remove('drag');
+    if (drag && drag.moved) { const bp = BR.dragDx / top.clientWidth * w(); BR.dragDx = 0; setR(BR.start - bp, BR.end - bp); }
+    BR.dragDx = 0; drag = null;
+  };
+  top.onpointerleave = () => hideTip();
+  top.ondblclick = e => { const bx = top.getBoundingClientRect(), c = BR.start + (e.clientX - bx.left) / bx.width * w(); setR(c - w() / 4, c + w() / 4); };
+  const rc = $('#cvReads');
+  rc.onmousemove = e => hoverReads(e);
+  rc.onmouseleave = hideTip;
+  rc.onclick = e => { const hit = readAt(e); BR.sel = hit; drawReads(); showReadInfo(); };
+  if (!BR.data || BR.data.refID !== BR.refID || BR.data.start !== BR.start || BR.data.end !== BR.end) loadRegion(); else { drawBrowser(); showReadInfo(); }
+  if (!el._ro) { el._ro = new ResizeObserver(() => drawBrowser()); }
+  el._ro.observe($('#tracks'));
+}
+function openLocusInPlace(t) { const L = parseLocus(t); if (!L) { toast('Not found: ' + t); return; } Object.assign(BR, L); BR.sel = null; loadRegion(); }
+function locStr() { return BR.refID == null ? '' : `${S.hdr.refs[BR.refID].name}:${fmt(BR.start + 1)}-${fmt(BR.end)}`; }
+async function loadRegion() {
+  if (!$('#bstat')) return;
+  const id = ++BR.seq;
+  BR.loading = true; BR.err = '';
+  $('#locIn').value = locStr();
+  $('#bstat').innerHTML = `<span class="spin"></span> Reading ${esc(locStr())} (${fmtLen(BR.end - BR.start)})…`;
+  try {
+    const d = await send({ type: 'region', id, refID: BR.refID, start: BR.start, end: BR.end, skipDup: S.opts.skipDup, maxReads: 4000, maxReadWidth: 100000 }, 'region');
+    if (id !== BR.seq) return;
+    BR.data = d; BR.sel = null;
+  } catch (e) { if (id !== BR.seq) return; BR.err = e.message; BR.data = null; }
+  BR.loading = false;
+  drawBrowser(); showReadInfo();
+}
+const L_RULER = 30, L_COV = 96, L_JUNC = 84, L_GENE = 30;
+function layoutGenes(genes, X, W) {
+  const rowsEnd = [];
+  const g2 = [...genes].sort((a, b) => a.s - b.s);
+  for (const g of g2) {
+    const x0 = Math.max(0, X(g.s)), lab = String(g.name).length * 7 + 8;
+    const x1 = Math.max(X(g.e), x0 + lab);
+    let r = rowsEnd.findIndex(e => e + 8 < x0);
+    if (r < 0) { r = rowsEnd.length; rowsEnd.push(0); }
+    rowsEnd[r] = x1; g.row = r;
+  }
+  return Math.min(rowsEnd.length, 6);
+}
+function drawBrowser() {
+  const box = $('#tracks');
+  if (!box || !S.hdr) return;
+  const d = BR.data, W = box.clientWidth;
+  const stat = $('#bstat');
+  if (BR.err) { stat.textContent = BR.err; }
+  if (!d) { const g = setupCanvas($('#cvTop'), W, 60); g.clearRect(0, 0, W, 60); setupCanvas($('#cvReads'), W, 1); return; }
+  if (!BR.loading) stat.innerHTML = `${esc(locStr())} · ${fmtLen(d.end - d.start)} · ${fmt(d.nReads)} reads${d.reads ? (d.nShown < d.nReads ? `, ${fmt(d.nShown)} drawn (random sample)` : '') : ' · zoom in below 100 kb to see individual reads'}${d.truncated ? ' · stopped after 3 million reads' : ''}`;
+  const span = d.end - d.start, off = BR.dragDx || 0;
+  const X = p => (p - d.start) / span * W + off;
+  const ink = cssColor('var(--ink)'), mute = cssColor('var(--mute)'), line = cssColor('var(--line)'), c1 = cssColor('var(--s1)'), c2 = cssColor('var(--s2)'), c5 = cssColor('var(--s5)'), bg = cssColor('var(--bg)'), soft = cssColor('var(--soft)');
+  const font = getComputedStyle(document.body).fontFamily;
+  const juncs = d.junctions.filter(j => j.n >= BR.minJ);
+  const nGeneRows = S.annot ? Math.max(1, layoutGenes(d.genes, p => (p - d.start) / span * W, W)) : 0;
+  const H = L_RULER + L_COV + (juncs.length ? L_JUNC : 22) + (S.annot ? nGeneRows * L_GENE + 8 : 0);
+  const cv = $('#cvTop'), g = setupCanvas(cv, W, H);
+  g.clearRect(0, 0, W, H);
+  g.font = '12px ' + font; g.textBaseline = 'alphabetic';
+  // ruler
+  const step = niceStep(span, Math.max(2, Math.floor(W / 110)));
+  g.fillStyle = mute; g.strokeStyle = line; g.textAlign = 'center';
+  for (let p = Math.ceil(d.start / step) * step; p <= d.end; p += step) { const x = X(p); g.beginPath(); g.moveTo(Math.round(x) + .5, 18); g.lineTo(Math.round(x) + .5, 26); g.stroke(); g.fillText(fmt(p), x, 14); }
+  g.beginPath(); g.moveTo(0, L_RULER - 0.5); g.lineTo(W, L_RULER - 0.5); g.stroke();
+  // coverage
+  const cov = d.cov, n = cov.length;
+  let cmax = 0;
+  for (const v of cov) if (v > cmax) cmax = v;
+  const cTop = L_RULER + 18, cH = L_COV - 24, base = L_RULER + L_COV - 6;
+  g.fillStyle = c1;
+  const bpPx = span / W;
+  if (cmax > 0) {
+    if (n <= W) { for (let i = 0; i < n; i++) { if (!cov[i]) continue; const x0 = X(d.start + i * d.binSize), x1 = X(d.start + (i + 1) * d.binSize), h = cov[i] / cmax * cH; g.fillRect(x0, base - h, Math.max(1, x1 - x0 - (x1 - x0 > 4 ? 0.5 : 0)), h); } }
+    else { for (let p = 0; p < W; p++) { let mx = 0; const a = Math.floor(p / W * n), b = Math.max(a + 1, Math.floor((p + 1) / W * n)); for (let i = a; i < b; i++) if (cov[i] > mx) mx = cov[i]; if (mx) { const h = mx / cmax * cH; g.fillRect(p + off, base - h, 1, h); } } }
+  }
+  g.fillStyle = mute; g.textAlign = 'left';
+  g.fillText(`Coverage · max ${fmt(cmax)}${d.binSize > 1 ? ' (mean per ' + fmt(d.binSize) + ' bp)' : ''}`, 6, L_RULER + 13);
+  g.strokeStyle = line; g.beginPath(); g.moveTo(0, base + 0.5); g.lineTo(W, base + 0.5); g.stroke();
+  // junction arcs (sashimi)
+  let y0 = L_RULER + L_COV;
+  if (juncs.length) {
+    const jmax = Math.max(...juncs.map(j => j.n)), lH = L_JUNC - 22;
+    const labels = [];
+    const sorted = [...juncs].sort((a, b) => b.n - a.n);
+    g.textAlign = 'center';
+    for (const j of sorted.slice().reverse()) {
+      const xa = X(j.s), xb = X(j.e), h = 10 + (Math.log(1 + j.n) / Math.log(1 + jmax)) * lH;
+      const col = j.ann === false ? c5 : j.ann === true ? c1 : mute;
+      g.strokeStyle = col; g.globalAlpha = 0.85;
+      g.lineWidth = 1 + 3 * Math.log(1 + j.n) / Math.log(1 + jmax);
+      g.beginPath(); g.moveTo(xa, y0 + 4); g.bezierCurveTo(xa, y0 + 4 + h * 1.33, xb, y0 + 4 + h * 1.33, xb, y0 + 4); g.stroke();
+      g.globalAlpha = 1;
+      j._x = (xa + xb) / 2; j._y = y0 + 4 + h;
+    }
+    g.lineWidth = 1;
+    for (const j of sorted) {
+      const t = fmt(j.n), tw = g.measureText(t).width + 8, x = j._x, y = Math.min(j._y, y0 + L_JUNC - 9);
+      if (x < -20 || x > W + 20) continue;
+      const box = { a: x - tw / 2, b: x + tw / 2, t: y - 9, u: y + 7 };
+      if (labels.some(l => !(box.b < l.a || box.a > l.b || box.u < l.t || box.t > l.u))) continue;
+      labels.push(box);
+      g.fillStyle = bg; g.fillRect(box.a, box.t, tw, 16);
+      g.fillStyle = ink; g.fillText(t, x, y + 3);
+    }
+    y0 += L_JUNC;
+  } else { g.fillStyle = mute; g.textAlign = 'left'; g.fillText(d.junctions.length ? 'All junctions here are below the read threshold' : 'No spliced reads in view', 6, y0 + 15); y0 += 22; }
+  // genes
+  if (S.annot) {
+    g.strokeStyle = line; g.beginPath(); g.moveTo(0, y0 + 0.5); g.lineTo(W, y0 + 0.5); g.stroke();
+    y0 += 6;
+    BR.geneY0 = y0; BR.nGeneRows = nGeneRows;
+    for (const ge of d.genes) {
+      if (ge.row >= nGeneRows) continue;
+      const y = y0 + ge.row * L_GENE, mid = y + 8;
+      const xa = X(ge.s), xb = X(ge.e);
+      g.strokeStyle = ink; g.fillStyle = ink; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(Math.max(-5, xa), mid + .5); g.lineTo(Math.min(W + 5, xb), mid + .5); g.stroke();
+      for (let k = 0; k < ge.ex.length; k += 2) { const a = X(ge.ex[k]), b = X(ge.ex[k + 1]); g.fillRect(a, mid - 5, Math.max(1, b - a), 11); }
+      if (ge.strand < 2) {
+        const dir = ge.strand === 0 ? 1 : -1;
+        for (let x = Math.max(xa, 0) + 14; x < Math.min(xb, W) - 6; x += 46) { g.beginPath(); g.moveTo(x - 3 * dir, mid - 3); g.lineTo(x, mid + .5); g.lineTo(x - 3 * dir, mid + 4); g.stroke(); }
+      }
+      g.fillStyle = ink; g.textAlign = 'left';
+      g.fillText(`${ge.name}${ge.strand === 0 ? ' →' : ge.strand === 1 ? ' ←' : ''}`, Math.max(2, xa), y + 26);
+    }
+  }
+  if (!S.annot) BR.geneY0 = null;
+  BR.topLayout = { cTop, base, cH, cmax, X };
+  drawReads();
+  const lg = [];
+  const what = { ts: 'Transcript', fs: 'Read 1 (fragment)', rs: 'Read' }[BR.colorBy];
+  if (BR.colorBy !== 'none') lg.push(`<span><i style="background:var(--s1)"></i>${what} on + strand</span><span><i style="background:var(--s2)"></i>${what} on − strand</span><span><i style="background:var(--s1);opacity:.35"></i>Multi-mapped (faded)</span>`);
+  if (juncs.length) lg.push(S.annot ? '<span><i style="background:var(--s1)"></i>Annotated junction</span><span><i style="background:var(--s5)"></i>Novel junction</span>' : '<span><i style="background:var(--mute)"></i>Junction (arc), labelled with read count</span>');
+  $('#blegend').innerHTML = lg.join('') + '<span>Drag to pan · double-click to zoom</span>';
+}
+function drawReads() {
+  const d = BR.data, rc = $('#cvReads');
+  if (!rc || !d) return;
+  const W = $('#tracks').clientWidth;
+  if (!d.reads) { setupCanvas(rc, W, 1); $('#readbox').style.display = 'none'; return; }
+  $('#readbox').style.display = '';
+  const span = d.end - d.start, off = BR.dragDx || 0;
+  const X = p => (p - d.start) / span * W + off;
+  // pack (cache by region)
+  if (d._packedW !== W) {
+    const rowsEnd = [];
+    for (const r of d.reads) {
+      const x0 = X(r.s) - off, x1 = X(r.e) - off;
+      let k = 0;
+      while (k < rowsEnd.length && rowsEnd[k] > x0 - 2) k++;
+      if (k === rowsEnd.length) rowsEnd.push(0);
+      rowsEnd[k] = x1; r.row = k;
+    }
+    d._rows = rowsEnd.length; d._packedW = W;
+  }
+  const nRows = Math.min(d._rows, 400), rh = nRows > 80 ? 4 : nRows > 40 ? 6 : 9, gap = 1;
+  const H = Math.max(20, nRows * (rh + gap) + 6);
+  const g = setupCanvas(rc, W, H);
+  g.clearRect(0, 0, W, H);
+  const c1 = cssColor('var(--s1)'), c2 = cssColor('var(--s2)'), mute = cssColor('var(--mute)'), ink = cssColor('var(--ink)');
+  for (const r of d.reads) {
+    if (r.row >= nRows) continue;
+    const y = 3 + r.row * (rh + gap);
+    const plus = readPlus(r);
+    const col = BR.colorBy === 'none' ? mute : plus ? c1 : c2;
+    g.globalAlpha = (r.nh > 1 || r.q < 3) ? 0.35 : 1;
+    g.fillStyle = col; g.strokeStyle = col;
+    if (r.b.length > 2) { g.lineWidth = 1; g.beginPath(); g.moveTo(X(r.b[0]), y + rh / 2 + .5); g.lineTo(X(r.b[r.b.length - 1]), y + rh / 2 + .5); g.stroke(); }
+    for (let k = 0; k < r.b.length; k += 2) { const a = X(r.b[k]), b = X(r.b[k + 1]); g.fillRect(a, y, Math.max(1, b - a), rh); }
+    if (BR.sel === r) { g.globalAlpha = 1; g.strokeStyle = ink; g.lineWidth = 1.5; g.strokeRect(X(r.s) - 1, y - 1, X(r.e) - X(r.s) + 2, rh + 2); }
+  }
+  g.globalAlpha = 1;
+  d._rh = rh; d._gap = gap; d._nRows = nRows;
+  if (d._rows > nRows) { g.fillStyle = mute; g.font = '12px sans-serif'; g.fillText(`+${d._rows - nRows} more rows not drawn`, 6, H - 2); }
+}
+function readAt(e) {
+  const d = BR.data;
+  if (!d || !d.reads) return null;
+  const rc = $('#cvReads'), bx = rc.getBoundingClientRect(), x = e.clientX - bx.left, y = e.clientY - bx.top;
+  const row = Math.floor((y - 3) / (d._rh + d._gap));
+  const pos = d.start + x / bx.width * (d.end - d.start);
+  return d.reads.find(r => r.row === row && r.s <= pos && r.e >= pos) || null;
+}
+function flagText(f) {
+  const n = [[1, 'paired'], [2, 'proper pair'], [4, 'unmapped'], [8, 'mate unmapped'], [16, 'reverse'], [32, 'mate reverse'], [64, 'read 1'], [128, 'read 2'], [256, 'secondary'], [512, 'QC fail'], [1024, 'duplicate'], [2048, 'supplementary']];
+  return n.filter(([b]) => f & b).map(x => x[1]).join(', ');
+}
+function hoverReads(e) {
+  const r = readAt(e);
+  if (!r) { hideTip(); return; }
+  showTip(e, `<b>${esc(r.nm)}</b><br>${esc(S.hdr.refs[BR.data.refID].name)}:${fmt(r.s + 1)}-${fmt(r.e)} · ${esc(r.c)}<br>MAPQ ${r.q}${r.nh >= 0 ? ' · NH ' + r.nh : ''} · ${esc(flagText(r.f))}`);
+}
+function hoverTop(e) {
+  const d = BR.data, L = BR.topLayout;
+  if (!d || !L) return;
+  const cv = $('#cvTop'), bx = cv.getBoundingClientRect(), x = e.clientX - bx.left, y = e.clientY - bx.top;
+  const pos = Math.floor(d.start + x / bx.width * (d.end - d.start));
+  if (y < L.base + 4 && y > L_RULER) {
+    const i = Math.floor((pos - d.start) / d.binSize);
+    const v = d.cov[i], p = d.covPlus[i];
+    if (v == null) { hideTip(); return; }
+    const lab = d.binSize > 1 ? `${fmt(d.start + i * d.binSize + 1)}-${fmt(d.start + (i + 1) * d.binSize)}` : fmt(pos + 1);
+    const flip = strandKnown() && inferStrand(S.res).mode === 2, pl = flip ? v - p : p, f1 = x => d.binSize > 1 ? x.toFixed(1) : fmt(x);
+    showTip(e, `<b>${esc(S.hdr.refs[d.refID].name)}:${lab}</b><br>${d.binSize > 1 ? 'Mean depth ' + v.toFixed(1) : 'Depth ' + fmt(v)}<br>${strandKnown() ? 'Transcript strand' : 'Read 1 strand'}: ${f1(pl)} plus, ${f1(v - pl)} minus`);
+    return;
+  }
+  const j = (d.junctions || []).filter(j => j.n >= BR.minJ && j._x != null).find(j => Math.abs(j._x - x) < 14 && Math.abs(j._y - y) < 12);
+  if (j) { showTip(e, `<b>Junction ${esc(S.hdr.refs[d.refID].name)}:${fmt(j.s + 1)}-${fmt(j.e)}</b><br>${fmt(j.n)} reads · intron ${fmtLen(j.e - j.s)}${j.strand ? ' · ' + j.strand + ' strand' : ''}${j.ann == null ? '' : j.ann ? ' · annotated' : ' · novel'}`); return; }
+  const grow = BR.geneY0 != null && y >= BR.geneY0 ? Math.floor((y - BR.geneY0) / L_GENE) : -1;
+  const ge = grow >= 0 && grow < BR.nGeneRows ? (d.genes || []).find(g => g.row === grow && pos >= g.s && pos <= g.e) : null;
+  if (ge) { showTip(e, `<b>${esc(ge.name)}</b> ${esc(ge.id)}<br>${esc((ge.type || '').replace(/_/g, ' '))} · ${'+-·'[ge.strand]} strand · ${fmtLen(ge.e - ge.s)}`); return; }
+  hideTip();
+}
+function showReadInfo() {
+  const el = $('#readinfo');
+  if (!el) return;
+  const r = BR.sel;
+  if (!r) { el.innerHTML = BR.data && BR.data.reads ? '<p class="small mute">Click a read for its details.</p>' : ''; return; }
+  el.innerHTML = `<dl class="kv"><dt>Read</dt><dd class="mono">${esc(r.nm)}</dd><dt>Position</dt><dd class="mono">${esc(S.hdr.refs[BR.data.refID].name)}:${fmt(r.s + 1)}-${fmt(r.e)}</dd><dt>CIGAR</dt><dd class="mono">${esc(r.c)}</dd>
+    <dt>Flags</dt><dd>${r.f} · ${esc(flagText(r.f))}</dd><dt>MAPQ</dt><dd>${r.q}</dd>${r.nh >= 0 ? `<dt>Loci (NH)</dt><dd>${r.nh}</dd>` : ''}${r.xs ? `<dt>XS (transcript strand)</dt><dd>${r.xs === 1 ? '+' : '−'}</dd>` : ''}</dl>`;
+}
+let themeT = 0;
+const reTheme = () => { clearTimeout(themeT); themeT = setTimeout(() => { if (S.tab === 'browser') drawBrowser(); if (S.tab === 'chroms') renderPanel(); }, 50); };
+new MutationObserver(reTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', reTheme);
+
+// ---------------- demo data (simulated in the browser) ----------------
+function makeDemo() {
+  let seed = 20261203;
+  const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+  const gauss = () => { let u = 0; while (!u) u = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd()); };
+  const refs = [['chr1', 260000], ['chr2', 180000], ['chrM', 16569]];
+  const B = 'ACGT';
+  const seqs = refs.map(([, L]) => { const a = new Uint8Array(L); for (let i = 0; i < L; i++) { const x = rnd(); a[i] = x < .29 ? 0 : x < .5 ? 1 : x < .71 ? 2 : 3; } return a; });
+  const genes = [];
+  let gn = 0;
+  for (let c = 0; c < 2; c++) {
+    let p = 4000;
+    while (p < refs[c][1] - 30000) {
+      gn++;
+      const strand = rnd() < .5 ? '+' : '-', nex = ri(1, 7), ex = [];
+      let q = p;
+      for (let i = 0; i < nex; i++) { const el = ri(90, 450); ex.push([q, q + el]); q += el + (i < nex - 1 ? ri(300, 5000) : 0); }
+      const type = rnd() < .8 ? 'protein_coding' : rnd() < .75 ? 'lncRNA' : 'rRNA';
+      let expr = Math.exp(gauss() * 1.5);
+      if (type === 'rRNA') expr *= 0.5;
+      const tx = [ex];
+      if (nex >= 3 && rnd() < .5) { const k = ri(1, nex - 2); tx.push(ex.filter((_, i) => i !== k)); }
+      genes.push({ id: 'DEMO' + String(gn).padStart(4, '0'), name: 'gene' + String(gn).padStart(2, '0'), c, strand, ex, tx, type, expr });
+      p = q + ri(2000, 12000);
+    }
+  }
+  [['MT-RNR2', 1670, 3229, '+', 'Mt_rRNA', 2], ['MT-CO1', 5903, 7445, '+', 'protein_coding', 2.5], ['MT-ND6', 14148, 14673, '-', 'protein_coding', 0.8]].forEach(([nm, s, e, st, ty, ex]) => {
+    gn++; genes.push({ id: 'DEMO' + String(gn).padStart(4, '0'), name: nm, c: 2, strand: st, ex: [[s, e]], tx: [[[s, e]]], type: ty, expr: ex });
+  });
+  // GTF (Ensembl-style chromosome names on purpose)
+  const gname = ['1', '2', 'MT'];
+  let gtf = '#!demo annotation for BAM Explorer (simulated)\n';
+  for (const g of genes) {
+    const a = `gene_id "${g.id}"; gene_name "${g.name}"; gene_type "${g.type}";`;
+    const gs = Math.min(...g.tx.map(t => t[0][0])), ge = Math.max(...g.tx.map(t => t[t.length - 1][1]));
+    gtf += `${gname[g.c]}\tdemo\tgene\t${gs + 1}\t${ge}\t.\t${g.strand}\t.\t${a}\n`;
+    g.tx.forEach((t, ti) => {
+      const ta = `${a} transcript_id "${g.id}.${ti + 1}";`;
+      gtf += `${gname[g.c]}\tdemo\ttranscript\t${t[0][0] + 1}\t${t[t.length - 1][1]}\t.\t${g.strand}\t.\t${ta}\n`;
+      t.forEach(([s, e], k) => { gtf += `${gname[g.c]}\tdemo\texon\t${s + 1}\t${e}\t.\t${g.strand}\t.\t${ta} exon_number "${k + 1}";\n`; });
+    });
+  }
+  // reads
+  const RL = 100, NP = 24000, recs = [];
+  const wsum = sum(genes.map(g => g.expr));
+  const pickGene = () => { let x = rnd() * wsum; for (const g of genes) { x -= g.expr; if (x <= 0) return g; } return genes[genes.length - 1]; };
+  const qual = n => { const q = new Uint8Array(n); for (let i = 0; i < n; i++) { const v = 38 - 11 * (i / n) ** 2 + gauss() * 3; q[i] = v > 34 ? 37 : v > 27 ? 25 : v > 18 ? 14 : 2; } return q; };
+  const txBlocks = (t, ts, n) => { const b = []; let o = 0; for (const [s, e] of t) { const el = e - s, a = Math.max(ts, o), c = Math.min(ts + n, o + el); if (a < c) b.push([s + a - o, s + c - o]); o += el; } return b; };
+  let qn = 0;
+  const mkRead = (c, blocks, rev, flag, extra) => {
+    const cig = [];
+    blocks.forEach(([s, e], i) => { if (i) cig.push([3, s - blocks[i - 1][1]]); cig.push([0, e - s]); });
+    const seq = new Uint8Array(RL);
+    let k = 0;
+    for (const [s, e] of blocks) for (let p = s; p < e; p++) seq[k++] = seqs[c][p];
+    let pos = blocks[0][0];
+    const r = rnd();
+    let nm = 0;
+    if (r < .05 && cig[0][1] > 15) { const n = ri(3, 9); cig[0][1] -= n; cig.unshift([4, n]); pos += n; }
+    else if (r < .09 && cig[cig.length - 1][1] > 15) { const n = ri(3, 9); cig[cig.length - 1][1] -= n; cig.push([4, n]); }
+    for (let i = 0; i < RL; i++) if (rnd() < .004) { seq[i] = (seq[i] + 1 + ri(0, 2)) % 4; nm++; }
+    const qq = qual(RL); if (rev) qq.reverse();
+    return Object.assign({ c, pos, end: blocks[blocks.length - 1][1], cig, seq, qual: qq, flag: flag | (rev ? 16 : 0), mapq: 255, nh: 1, hi: 1, nm, name: 'DEMO:' + qn }, extra);
+  };
+  const pair = (r1, r2) => {
+    r1.mc = r2.c; r1.mpos = r2.pos; r2.mc = r1.c; r2.mpos = r1.pos;
+    if (r2.flag & 16) r1.flag |= 32; if (r1.flag & 16) r2.flag |= 32;
+    const s = Math.min(r1.pos, r2.pos), e = Math.max(r1.end, r2.end);
+    r1.tlen = r1.pos <= r2.pos ? e - s : -(e - s); r2.tlen = -r1.tlen;
+    recs.push(r1, r2);
+  };
+  const fragment = (c, fn, flen, gstrand, xs, extra = {}) => {
+    const left = fn(0, RL), right = fn(flen - RL, RL);
+    const r1right = gstrand === '+';
+    const base = 1 | 2 | (extra.flag || 0);
+    const ex = { xs: xs, mapq: extra.mapq || 255, nh: extra.nh || 1, hi: extra.hi || 1 };
+    const r1 = mkRead(c, r1right ? right : left, r1right, base | 64, ex), r2 = mkRead(c, r1right ? left : right, !r1right, base | 128, ex);
+    r2.name = r1.name;
+    pair(r1, r2);
+  };
+  for (let n = 0; n < NP; n++) {
+    qn++;
+    const x = rnd(), dup = rnd() < .05 ? 1024 : 0;
+    if (x < .83) {
+      const g = pickGene(), t = g.tx[ri(0, g.tx.length - 1)], tl = sum(t.map(([s, e]) => e - s));
+      if (tl < RL + 20) { n--; continue; }
+      const flen = Math.min(tl, Math.max(150, Math.round(240 + gauss() * 45))), ts = ri(0, tl - flen);
+      fragment(g.c, (o, k) => txBlocks(t, ts + o, k), flen, g.strand, g.strand, { flag: dup });
+    } else if (x < .89) {
+      const g = genes[ri(0, gn - 4)];
+      if (g.ex.length < 2) { n--; continue; }
+      const st = ri(g.ex[0][0], g.ex[g.ex.length - 1][1] - 320);
+      fragment(g.c, (o, k) => [[st + o, st + o + k]], 300, g.strand, 0, { flag: dup });
+    } else if (x < .915) {
+      const c = ri(0, 1), st = ri(0, refs[c][1] - 400);
+      fragment(c, (o, k) => [[st + o, st + o + k]], 280, rnd() < .5 ? '+' : '-', 0, { flag: dup });
+    } else if (x < .95) {
+      const g = genes[ri(0, 12)], t = g.tx[0], tl = sum(t.map(([s, e]) => e - s));
+      if (tl < 220) { n--; continue; }
+      const ts = ri(0, tl - 200);
+      fragment(g.c, (o, k) => txBlocks(t, ts + o, k), 200, g.strand, g.strand, { mapq: 3, nh: 2, hi: 1 });
+      const st = ri(1000, refs[1][1] - 1000);
+      fragment(1, (o, k) => [[st + o, st + o + k]], 200, '+', 0, { mapq: 3, nh: 2, hi: 2, flag: 256 });
+    } else {
+      for (const fl of [77, 141]) {
+        const seq = new Uint8Array(RL);
+        for (let i = 0; i < RL; i++) seq[i] = ri(0, 3);
+        recs.push({ c: -1, pos: -1, end: 0, cig: [], seq, qual: qual(RL), flag: fl, mapq: 0, nh: 0, name: 'DEMO:' + qn, mc: -1, mpos: -1, tlen: 0 });
+      }
+    }
+  }
+  recs.sort((a, b) => (a.c < 0) - (b.c < 0) || a.c - b.c || a.pos - b.pos);
+  // encode BAM
+  const text = '@HD\tVN:1.6\tSO:coordinate\n' + refs.map(([n, l]) => `@SQ\tSN:${n}\tLN:${l}\n`).join('') + '@RG\tID:demo\tSM:demo_sample\tPL:ILLUMINA\tLB:stranded_polyA\n@PG\tID:STAR\tPN:STAR\tVN:2.7.11b\tCL:STAR --genomeDir index --readFilesIn demo_R1.fq.gz demo_R2.fq.gz --outSAMtype BAM SortedByCoordinate --outSAMstrandField intronMotif\n@CO\tSimulated reads made by BAM Explorer for demonstration\n';
+  const te = new TextEncoder(), tb = te.encode(text);
+  const parts = [];
+  let size = 12 + tb.length;
+  const hdr = new Uint8Array(size + refs.reduce((s, [n]) => s + 9 + n.length, 0));
+  const dv = new DataView(hdr.buffer);
+  hdr.set([66, 65, 77, 1]); dv.setInt32(4, tb.length, true); hdr.set(tb, 8);
+  let o = 8 + tb.length;
+  dv.setInt32(o, refs.length, true); o += 4;
+  for (const [n, l] of refs) { dv.setInt32(o, n.length + 1, true); o += 4; hdr.set(te.encode(n), o); o += n.length; hdr[o++] = 0; dv.setInt32(o, l, true); o += 4; }
+  parts.push(hdr);
+  const reg2bin = (b, e) => { e--; if (b >> 14 === e >> 14) return 4681 + (b >> 14); if (b >> 17 === e >> 17) return 585 + (b >> 17); if (b >> 20 === e >> 20) return 73 + (b >> 20); if (b >> 23 === e >> 23) return 9 + (b >> 23); if (b >> 26 === e >> 26) return 1 + (b >> 26); return 0; };
+  const code = [1, 2, 4, 8];
+  for (const r of recs) {
+    const nm = te.encode(r.name), lrn = nm.length + 1, nc = r.cig.length, ls = r.seq.length;
+    const tags = r.c >= 0 ? (r.xs && r.cig.some(c => c[0] === 3) ? 4 : 0) + 4 + 4 + 4 + 8 : 8;
+    const bs = 32 + lrn + 4 * nc + ((ls + 1) >> 1) + ls + tags;
+    const a = new Uint8Array(4 + bs), v = new DataView(a.buffer);
+    let p = 0;
+    v.setInt32(p, bs, true); p += 4;
+    v.setInt32(p, r.c, true); v.setInt32(p + 4, r.pos, true); a[p + 8] = lrn; a[p + 9] = r.mapq;
+    v.setUint16(p + 10, r.c >= 0 ? reg2bin(r.pos, r.end) : 4680, true); v.setUint16(p + 12, nc, true); v.setUint16(p + 14, r.flag, true);
+    v.setInt32(p + 16, ls, true); v.setInt32(p + 20, r.mc, true); v.setInt32(p + 24, r.mpos, true); v.setInt32(p + 28, r.tlen || 0, true);
+    p += 32;
+    a.set(nm, p); p += lrn;
+    for (const [op, l] of r.cig) { v.setUint32(p, (l << 4 | op) >>> 0, true); p += 4; }
+    for (let i = 0; i < ls; i += 2) a[p++] = code[r.seq[i]] << 4 | (i + 1 < ls ? code[r.seq[i + 1]] : 0);
+    a.set(r.qual, p); p += ls;
+    const tag = (t, ty) => { a[p] = t.charCodeAt(0); a[p + 1] = t.charCodeAt(1); a[p + 2] = ty.charCodeAt(0); p += 3; };
+    if (r.c >= 0) {
+      tag('NH', 'C'); a[p++] = r.nh; tag('HI', 'C'); a[p++] = r.hi; tag('NM', 'C'); a[p++] = r.nm;
+      if (r.xs && r.cig.some(c => c[0] === 3)) { tag('XS', 'A'); a[p++] = r.xs.charCodeAt(0); }
+    }
+    tag('RG', 'Z'); a.set([100, 101, 109, 111, 0], p); p += 5;
+    parts.push(a);
+  }
+  const total = sum(parts.map(x => x.length)), raw = new Uint8Array(total);
+  o = 0;
+  for (const x of parts) { raw.set(x, o); o += x.length; }
+  // BGZF with stored (uncompressed) deflate blocks
+  const crcT = new Int32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c; }
+  const crc = (b) => { let c = -1; for (let i = 0; i < b.length; i++) c = crcT[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0; };
+  const CH = 65280, out = [];
+  const block = d => {
+    const n = d.length, blk = new Uint8Array(18 + 5 + n + 8), v = new DataView(blk.buffer);
+    blk.set([31, 139, 8, 4, 0, 0, 0, 0, 0, 255, 6, 0, 66, 67, 2, 0]);
+    v.setUint16(16, blk.length - 1, true);
+    blk[18] = 1; v.setUint16(19, n, true); v.setUint16(21, ~n & 0xffff, true);
+    blk.set(d, 23);
+    v.setUint32(23 + n, crc(d), true); v.setUint32(27 + n, n, true);
+    return blk;
+  };
+  for (let i = 0; i < raw.length; i += CH) out.push(block(raw.subarray(i, i + CH)));
+  out.push(new Uint8Array([31, 139, 8, 4, 0, 0, 0, 0, 0, 255, 6, 0, 66, 67, 2, 0, 27, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
+  return { bam: new File(out, 'demo_stranded_PE.bam'), gtf: new File([gtf], 'demo_genes.gtf') };
+}
+
+// ---------------- hero illustration ----------------
+(function hero() {
+  const ex = [[48, 168], [244, 330], [418, 528]], baseY = 322;
+  let s = '';
+  // coverage
+  const cov = new Float32Array(560);
+  let seed = 11;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const reads = [];
+  for (let i = 0; i < 26; i++) {
+    const k = rnd() < .55 ? 0 : rnd() < .6 ? 1 : 2, e = ex[k], L = 70;
+    const s0 = e[0] + rnd() * (e[1] - e[0] - 10), b = [];
+    if (s0 + L > e[1] && k < 2) { const skip = k === 0 && rnd() < .18 ? 2 : k + 1; b.push([s0, e[1]], [ex[skip][0], ex[skip][0] + (s0 + L - e[1])]); }
+    else b.push([Math.min(s0, e[1] - L), Math.min(s0, e[1] - L) + L]);
+    reads.push({ b, minus: rnd() < .5 });
+    for (const [a, c] of b) for (let x = Math.floor(a); x < c; x++) cov[x]++;
+  }
+  let mx = Math.max(...cov), d = 'M40 128';
+  for (let x = 40; x < 536; x += 2) d += `L${x} ${(128 - cov[x] / mx * 84).toFixed(1)}`;
+  d += 'L536 128';
+  s += `<path d="${d}Z" fill="var(--s1)" opacity=".12"/><path d="${d}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/>`;
+  s += `<line x1="40" x2="536" y1="128.5" y2="128.5" stroke="var(--line)"/>`;
+  // arcs
+  const arc = (a, b, h, n, col) => `<path d="M${a} 136C${a} ${136 + h * 1.33} ${b} ${136 + h * 1.33} ${b} 136" fill="none" stroke="${col}" stroke-width="${1 + n / 40}"/><rect x="${(a + b) / 2 - 15}" y="${136 + h - 9}" width="30" height="17" rx="3" fill="var(--bg)"/><text x="${(a + b) / 2}" y="${136 + h + 4}" text-anchor="middle" style="fill:var(--ink);font-size:12px">${n}</text>`;
+  s += arc(168, 244, 26, 112, 'var(--s1)') + arc(330, 418, 22, 87, 'var(--s1)') + arc(168, 418, 40, 14, 'var(--s5)');
+  // reads
+  const rowsE = [];
+  reads.sort((a, b) => a.b[0][0] - b.b[0][0]);
+  for (const r of reads) {
+    let k = rowsE.findIndex(e => e < r.b[0][0] - 4);
+    if (k < 0) { k = rowsE.length; rowsE.push(0); }
+    rowsE[k] = r.b[r.b.length - 1][1];
+    if (k > 9) continue;
+    const y = 196 + k * 11, col = r.minus ? 'var(--s2)' : 'var(--s1)';
+    if (r.b.length > 1) s += `<line x1="${r.b[0][1]}" x2="${r.b[1][0]}" y1="${y + 3.5}" y2="${y + 3.5}" stroke="${col}" stroke-width="1"/>`;
+    for (const [a, c] of r.b) s += `<rect x="${a.toFixed(1)}" y="${y}" width="${(c - a).toFixed(1)}" height="7" fill="${col}"/>`;
+  }
+  // gene model
+  s += `<line x1="${ex[0][0]}" x2="${ex[2][1]}" y1="${baseY + .5}" y2="${baseY + .5}" stroke="var(--ink)"/>`;
+  for (const [a, c] of ex) s += `<rect x="${a}" y="${baseY - 7}" width="${c - a}" height="15" fill="var(--ink)"/>`;
+  for (const x of [200, 222, 362, 390]) s += `<path d="M${x - 3} ${baseY - 3}L${x + 1} ${baseY + .5}L${x - 3} ${baseY + 4}" fill="none" stroke="var(--ink)"/>`;
+  s += `<text x="48" y="352">gene with 3 exons</text><text x="48" y="22">coverage</text><text x="40" y="186">reads</text><text x="536" y="170" text-anchor="end">arcs: reads that</text><text x="536" y="184" text-anchor="end">join two exons</text>`;
+  $('#hero').innerHTML = s;
+})();
+}
+</script>
+</body>
+</html>
