@@ -133,7 +133,7 @@ pre{overflow-x:auto;background:var(--soft);padding:14px;border-radius:8px;font:1
 .brow.click{cursor:pointer}.brow.click:hover{background:var(--soft)}
 .brow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .brow .tr{height:14px;position:relative}
-.brow .tr i{position:absolute;left:0;top:0;bottom:0;background:var(--s1);border-radius:0 4px 4px 0;min-width:1px}
+.brow .tr>i{position:absolute;left:0;top:0;bottom:0;background:var(--s1);border-radius:0 4px 4px 0;min-width:1px}
 .brow .vl{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .brow .vl span{color:var(--mute);font-size:12px;margin-left:4px}
 .seg{display:flex;height:22px;gap:2px;margin:8px 0 10px}
@@ -150,10 +150,30 @@ pre{overflow-x:auto;background:var(--soft);padding:14px;border-radius:8px;font:1
 .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .callout{border-left:3px solid var(--s1);padding:6px 14px;background:var(--hi);border-radius:0 8px 8px 0;font-size:15px}
 .callout.warn{border-left-color:var(--warn);background:light-dark(#fff7e3,#2f2610)}
+.callout.crit{border-left-color:var(--crit);background:light-dark(#fdecec,#3a1717)}
+.panel .wrap>.callout,.card>.callout{margin:0}
+.smpsel{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute);flex-wrap:wrap}
+.smpsel select{min-width:min(26em,100%)}
+table.sheet td{vertical-align:middle;padding:6px 8px}
+table.sheet input[type=text]{min-height:40px;width:100%;min-width:8em;font-size:15px}
+.gin{display:flex;align-items:center;gap:2px}
+table.sheet input[type=checkbox]{width:20px;height:20px}
+.gchip{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none;margin-right:6px;vertical-align:0}
+.nowrap{white-space:nowrap}
+td.out{background:light-dark(#fff1c9,#3b2f0c);font-weight:600}
+table.qc td,table.qc th{padding:7px 8px}
+.segrow{display:flex;height:100%;gap:2px;min-width:2px;position:absolute;left:0;top:0}
+.segrow i{display:block;height:100%;min-width:2px}
+.segrow i:first-child{border-radius:0}.segrow i:last-child{border-radius:0 4px 4px 0}
+.linkish{border:0;background:none;padding:0;color:var(--s1);font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+pre.rcode{max-height:420px;white-space:pre}
+table.mk td,table.mk th{padding:6px 10px}
+tr.selrow td{background:var(--hi)}
+.grid3 .fig{min-height:260px}
 .strand-card{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:center}
 .big{font-size:clamp(28px,3.5vw,40px);font-weight:600;line-height:1.1}
 .kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:14px;margin:0}
-.kv dt{color:var(--mute)}.kv dd{margin:0}
+.kv dt{color:var(--mute)}.kv dd{margin:0;overflow-wrap:anywhere}
 .pager{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--mute)}
 /* browser */
 .locus{display:flex;gap:8px;align-items:center;position:relative;flex:1 1 360px;max-width:34em}
@@ -195,11 +215,13 @@ pre{overflow-x:auto;background:var(--soft);padding:14px;border-radius:8px;font:1
         <div class="row">
           <button class="btn primary" id="pickBtn">Choose files</button>
           <button class="btn" id="demoBtn">Try the demo data</button>
+          <button class="btn" id="demoStudyBtn">Try a demo study (6 samples)</button>
         </div>
         <ul class="accepts">
-          <li><code>.bam</code><span>Required. Coordinate-sorted or not, any size.</span></li>
+          <li><code>.bam</code><span>Required. One file for a full report, or several to compare samples and export a count matrix for DESeq2.</span></li>
           <li><code>.bai</code><span>Optional. Lets you browse regions before the scan finishes.</span></li>
           <li><code>.gtf .gff3 .bed</code><span>Optional, may be gzipped. Gene counts, strandedness, exon/intron/intergenic split.</span></li>
+          <li><code>.fastq .fq(.gz)</code><span>Optional. Raw-read quality checks; matched to a BAM by sample name, they give the true mapping rate.</span></li>
         </ul>
         <div class="private"><svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><rect x="1" y="7" width="12" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>Files are read by your browser on this computer. Nothing is uploaded anywhere. Or drop the files anywhere on this page.</span></div>
       </div>
@@ -210,7 +232,7 @@ pre{overflow-x:auto;background:var(--soft);padding:14px;border-radius:8px;font:1
   <div class="wrap what">
     <div><h4>Alignment QC</h4><p>flagstat-style counts, unique vs multi-mapped reads, MAPQ, read length, base quality, GC and insert size.</p></div>
     <div><h4>Splicing</h4><p>Spliced-read rate, every junction with read support, intron lengths, and known vs novel junctions.</p></div>
-    <div><h4>Genes</h4><p>featureCounts-style counts in all three strand modes, CPM and TPM, biotypes and rRNA share.</p></div>
+    <div><h4>Genes and studies</h4><p>featureCounts-style counts, strandedness and biotypes; with several BAMs, side-by-side QC, PCA and a DESeq2-ready count matrix.</p></div>
     <div><h4>Region browser</h4><p>Coverage, sashimi arcs, gene models and individual reads for any locus or gene name.</p></div>
   </div>
 </section>
@@ -219,6 +241,8 @@ pre{overflow-x:auto;background:var(--soft);padding:14px;border-radius:8px;font:1
   <section class="band status"><div class="wrap" id="status"></div></section>
   <section class="kpis" id="kpis"></section>
   <nav class="tabs" id="tabs" role="tablist">
+    <button role="tab" data-tab="study" aria-selected="false" hidden>Study</button>
+    <button role="tab" data-tab="fastq" aria-selected="false" hidden>Raw reads</button>
     <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
     <button role="tab" data-tab="reads" aria-selected="false">Read QC</button>
     <button role="tab" data-tab="splicing" aria-selected="false">Splicing</button>
@@ -252,10 +276,9 @@ function createEngine(post) {
     return s;
   };
 
-  let RAW = false; // uncompressed BAM: raw bytes with no BGZF wrapper
   class BGZF {
-    constructor(f, coff, uskip) {
-      this.raw = RAW;
+    constructor(f, coff, uskip, raw) {
+      this.raw = !!raw; // uncompressed BAM: raw bytes with no BGZF wrapper
       this.file = f; this.cpos = coff; this.buf = new Uint8Array(1 << 22); this.len = 0; this.rp = 0;
       this.bu = []; this.bc = []; this.bi = 0; this.uskip = uskip || 0; this.first = true; this.eof = false;
     }
@@ -327,28 +350,75 @@ function createEngine(post) {
     }
   }
 
+// Streaming gunzip that handles any number of gzip members (pako's own multi-member path is unreliable)
+    class Gunzip {
+    constructor(onData) { this.onData = onData; this.inf = null; this.state = 'header'; this.trailer = 0; this.pending = null; this.members = 0; this.truncated = false; }
+    static headerLen(d, p) {
+      if (d.length - p < 10) return -1;
+      if (d[p] !== 31 || d[p + 1] !== 139 || d[p + 2] !== 8) return -2;
+      const flg = d[p + 3];
+      let q = p + 10;
+      if (flg & 4) { if (d.length - q < 2) return -1; q += 2 + (d[q] | d[q + 1] << 8); if (q > d.length) return -1; }
+      for (const bit of [8, 16]) if (flg & bit) { while (q < d.length && d[q] !== 0) q++; if (q >= d.length) return -1; q++; }
+      if (flg & 2) q += 2;
+      return q > d.length ? -1 : q - p;
+    }
+    push(chunk, last) {
+      let d = chunk;
+      if (this.pending) { d = new Uint8Array(this.pending.length + chunk.length); d.set(this.pending); d.set(chunk, this.pending.length); this.pending = null; }
+      let p = 0;
+      while (p < d.length) {
+        if (this.state === 'trailer') { const k = Math.min(this.trailer, d.length - p); p += k; this.trailer -= k; if (!this.trailer) this.state = 'header'; continue; }
+        if (this.state === 'header') {
+          const h = Gunzip.headerLen(d, p);
+          if (h === -1) { this.pending = d.slice(p); break; }
+          if (h === -2) { let z = true; for (let i = p; i < d.length; i++) if (d[i]) { z = false; break; } if (z) { p = d.length; break; } throw new Error('Not a gzip file, or corrupt data after ' + this.members + ' gzip block(s).'); }
+          p += h; this.members++;
+          this.inf = new pako.Inflate({ raw: true, chunkSize: 1 << 18 }); this.inf.onData = this.onData; this.state = 'body';
+          continue;
+        }
+        const piece = d.subarray(p);
+        this.inf.push(piece, false);
+        if (this.inf.err) throw new Error('Corrupt compressed data (' + this.inf.msg + ').');
+        if (this.inf.ended) { p += piece.length - this.inf.strm.avail_in; this.inf = null; this.state = 'trailer'; this.trailer = 8; continue; }
+        p = d.length;
+      }
+      if (last) {
+        if (this.state === 'body' && this.inf) { this.inf.push(new Uint8Array(0), true); }
+        this.truncated = this.state === 'body' || (this.state === 'trailer' && this.trailer > 0) || !!this.pending;
+      }
+    }
+  }
+
   // ---------------- state ----------------
-  let file = null, H = null, bai = null, ANN = null, lin = null, scanning = false, stopReq = false, lastScan = null;
+  // one context per open BAM (sample), keyed by fid
+  let ANN = null, scanning = false, stopReq = false;
+  const CTX = new Map();
+  const ctx = fid => { const k = fid ?? 0; let c = CTX.get(k); if (!c) { c = { file: null, H: null, bai: null, lin: null }; CTX.set(k, c); } return c; };
 
   async function handle(m) {
     try {
       if (m.type === 'ping') return post({ type: 'pong' });
-      if (m.type === 'open') return await openBam(m.file);
-      if (m.type === 'bai') return await loadBai(m.file);
+      const C = ctx(m.fid);
+      if (m.type === 'open') return await openBam(m.file, C, m.fid);
+      if (m.type === 'bai') return await loadBai(m.file, C, m.fid);
       if (m.type === 'annot') return await loadAnnot(m.file);
-      if (m.type === 'scan') return await runScan(m.opts || {});
+      if (m.type === 'scan') return await runScan(m.opts || {}, C, m.fid);
       if (m.type === 'stop') { stopReq = true; return; }
-      if (m.type === 'region') return await region(m);
-      if (m.type === 'reset') { stopReq = true; ANN = null; file = null; H = null; bai = null; lin = null; lastScan = null; return post({ type: 'resetDone' }); }
+      if (m.type === 'region') return await region(m, C);
+      if (m.type === 'fastq') return await scanFastq(m);
+      if (m.type === 'close') { CTX.delete(m.fid ?? 0); return; }
+      if (m.type === 'reset') { stopReq = true; ANN = null; CTX.clear(); return post({ type: 'resetDone' }); }
     } catch (e) {
       if (m.type === 'scan') scanning = false;
-      post({ type: 'error', ctx: m.type, id: m.id, message: (e && e.message) || String(e) });
+      post({ type: 'error', ctx: m.type, id: m.id, fid: m.fid, message: (e && e.message) || String(e) });
     }
   }
 
   // ---------------- header ----------------
-  async function openBam(f) {
-    file = f; H = null; bai = null; lin = null; lastScan = null;
+  async function openBam(f, C, fid) {
+    C.file = f; C.H = null; C.bai = null; C.lin = null;
+    let RAW = false;
     const head = new Uint8Array(await f.slice(0, 64).arrayBuffer());
     const txt = new TextDecoder().decode(head);
     if (head[0] === 31 && head[1] === 139) RAW = false;
@@ -358,7 +428,7 @@ function createEngine(post) {
     else if (/^\s*<(!doctype|html|\?xml)/i.test(txt)) throw new Error('This file is a web page, not a BAM: the download probably failed or returned an error or login page. Download it again.');
     else if (f.size === 0) throw new Error('The file is empty (0 bytes).');
     else throw new Error('This does not look like a BAM file: it starts with neither the gzip/BGZF signature nor "BAM". The first bytes are ' + Array.from(head.slice(0, 8), x => x.toString(16).padStart(2, '0')).join(' ') + '.');
-    const r = new BGZF(f, 0, 0);
+    const r = new BGZF(f, 0, 0, RAW);
     const need = async n => { while (r.len - r.rp < n) if (!await r.fill()) throw new Error('File ended inside the BAM header.'); };
     await need(8);
     const b0 = r.buf;
@@ -398,12 +468,13 @@ function createEngine(post) {
       const E = [31, 139, 8, 4, 0, 0, 0, 0, 0, 255, 6, 0, 66, 67, 2, 0, 27, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0];
       eofOk = E.every((v, i) => t[i] === v);
     }
-    H = { refs, dataStart, text, hd, pg, rg, co, eofOk, raw: RAW, norm: refs.map(x => normChr(x.name)) };
-    post({ type: 'header', name: f.name, size: f.size, refs, text, hd, pg, rg, co, eofOk, raw: RAW, nTextBytes: ltext });
+    C.H = { refs, dataStart, text, hd, pg, rg, co, eofOk, raw: RAW, norm: refs.map(x => normChr(x.name)) };
+    post({ type: 'header', fid, name: f.name, size: f.size, refs, text, hd, pg, rg, co, eofOk, raw: RAW, nTextBytes: ltext });
   }
 
   // ---------------- BAI ----------------
-  async function loadBai(f) {
+  async function loadBai(f, C, fid) {
+    const H = C.H;
     if (!H) throw new Error('Open a BAM before its index.');
     if (H.raw) throw new Error('This index was made for the compressed copy of the BAM, so its offsets do not fit this uncompressed copy. It was not loaded; for a sorted file the scan builds its own index instead.');
     const b = new Uint8Array(await f.arrayBuffer());
@@ -431,8 +502,8 @@ function createEngine(post) {
       mapped.push(mp); unmapped.push(um);
     }
     const nNoCoor = p + 8 <= b.length ? u64(p) : -1;
-    bai = refs;
-    post({ type: 'bai', name: f.name, mapped, unmapped, nNoCoor });
+    C.bai = refs;
+    post({ type: 'bai', fid, name: f.name, mapped, unmapped, nNoCoor });
   }
   function reg2bins(beg, end) {
     const L = [0];
@@ -444,7 +515,8 @@ function createEngine(post) {
     for (let k = 4681 + (beg >> 14); k <= 4681 + (end >> 14); k++) L.push(k);
     return L;
   }
-  function startOffset(refID, beg, end) {
+  function startOffset(C, refID, beg, end) {
+    const bai = C.bai, lin = C.lin;
     if (bai) {
       const R = bai[refID];
       if (!R) return -1;
@@ -472,13 +544,12 @@ function createEngine(post) {
     const gz = /\.gz$/i.test(f.name);
     const dec = new TextDecoder();
     let rest = '', inf = null, pending = [];
-    if (gz) { inf = new pako.Inflate(); inf.onData = c => pending.push(dec.decode(c, { stream: true })); }
+    if (gz) inf = new Gunzip(c => pending.push(dec.decode(c, { stream: true })));
     for (let pos = 0; pos < f.size; pos += CHUNK) {
       const chunk = new Uint8Array(await f.slice(pos, Math.min(f.size, pos + CHUNK)).arrayBuffer());
       let s;
       if (gz) {
         inf.push(chunk, pos + CHUNK >= f.size);
-        if (inf.err) throw new Error('Could not decompress ' + f.name + ': ' + inf.msg);
         s = pending.join(''); pending = [];
       } else s = dec.decode(chunk, { stream: true });
       s = rest + s;
@@ -630,7 +701,8 @@ function createEngine(post) {
     for (const v of [1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5, 2e5, 5e5, 1e6, 2e6, 5e6, 1e7]) if (v >= raw) return v;
     return 1e7;
   }
-  async function runScan(opts) {
+  async function runScan(opts, C, fid) {
+    const file = C.file, H = C.H;
     if (!H) throw new Error('No BAM loaded.');
     if (scanning) return;
     const A = ANN;
@@ -668,7 +740,7 @@ function createEngine(post) {
     const hits = new Int32Array(256);
     const blk = new Int32Array(2048);
 
-    const r = new BGZF(file, Math.floor(H.dataStart / 65536), H.dataStart % 65536);
+    const r = new BGZF(file, Math.floor(H.dataStart / 65536), H.dataStart % 65536, H.raw);
     const c0 = r.cpos, t0 = now();
     let lastPost = t0, lastTick = t0, partial = false;
 
@@ -681,7 +753,7 @@ function createEngine(post) {
         const t = now();
         if (t - lastPost > 250) {
           lastPost = t;
-          post({ type: 'progress', done: r.cpos - c0, total: file.size - c0, records: S.total, mapped: S.primaryMapped, primary: S.primary, uniq: S.uniq, spliced: S.spliced, ms: t - t0 });
+          post({ type: 'progress', fid, done: r.cpos - c0, total: file.size - c0, records: S.total, mapped: S.primaryMapped, primary: S.primary, uniq: S.uniq, spliced: S.spliced, ms: t - t0 });
         }
         if (t - lastTick > 200) { lastTick = t; await tick(); }
         continue;
@@ -871,7 +943,7 @@ function createEngine(post) {
       }
     }
     scanning = false;
-    if (L) lin = L;
+    if (L) C.lin = L;
     const tailBytes = r.len - r.rp, truncated = !partial && (!!r.truncated || tailBytes > 0);
     const ms = now() - t0;
     // ---------- finalize ----------
@@ -909,7 +981,7 @@ function createEngine(post) {
       junc.strand.push(st); junc.ann.push(ann);
     }
     const res = {
-      type: 'result', partial, truncated, tailBytes, raw: !!H.raw, ms, bytesRead: r.cpos - c0, bytesTotal: file.size - c0, opts: { uniqMapq, skipDup, qStride, maxRecords: opts.maxRecords || 0 },
+      type: 'result', fid, partial, truncated, tailBytes, raw: !!H.raw, ms, bytesRead: r.cpos - c0, bytesTotal: file.size - c0, opts: { uniqMapq, skipDup, qStride, maxRecords: opts.maxRecords || 0 },
       flag: { total: S.total, primary: S.primary, secondary: S.secondary, supplementary: S.supplementary, dup: S.dup, primaryDup: S.primaryDup, mapped: S.mapped,
         primaryMapped: S.primaryMapped, qcfail: S.qcfail, paired: S.paired, read1: S.read1, read2: S.read2, proper: S.proper, bothMapped: S.bothMapped,
         singletons: S.singletons, diffChr: S.diffChr, diffChrQ5: S.diffChrQ5 },
@@ -919,21 +991,136 @@ function createEngine(post) {
       nNHist: Array.from(S.nNHist), intronHist: Array.from(S.intronHist), nmHist: Array.from(S.nmHist), tlenHist: Array.from(S.tlenHist),
       qMean: Array.from(S.qSum, (v, i) => (S.qN[i] ? v / S.qN[i] : null)), meanQHist: Array.from(S.meanQHist), gcHist: Array.from(S.gcHist), qSampled: S.qSampled, qStride,
       refReads: Array.from(S.refReads), refUniq: Array.from(S.refUniq), gbinSize, gbins: S.gbins.map(a => Array.from(a)),
-      sorted: S.sorted && S.total > 0, indexed: !!(lin || bai),
+      sorted: S.sorted && S.total > 0, indexed: !!(C.lin || C.bai),
       junc, nJunctions: nJ, jReads, jCountHist, jAnnD, jAnnR, jStrand,
       annot: useA ? { name: A.name, nGenes: A.G.id.length, matchedRefs: refToA.filter(x => x >= 0).length, ga, counts: [Array.from(cnt0), Array.from(cnt1), Array.from(cnt2)] } : null
     };
-    lastScan = res;
     post(res);
   }
 
+
+  // ---------------- FASTQ ----------------
+  const ADAPTERS = [['Illumina universal', 'AGATCGGAAGAG'], ['Nextera', 'CTGTCTCTTATA'], ['Small RNA 3′', 'TGGAATTCTCGG'], ['Small RNA 5′', 'GATCGTCGGACT'], ['Poly-A', 'AAAAAAAAAAAA'], ['Poly-G', 'GGGGGGGGGGGG']];
+  const BASE = new Uint8Array(256).fill(4);
+  BASE[65] = BASE[97] = 0; BASE[67] = BASE[99] = 1; BASE[71] = BASE[103] = 2; BASE[84] = BASE[116] = 3;
+  let ADT = null; // 12-mer (2 bits per base) -> adapter index + 1
+  async function scanFastq(m) {
+    if (!ADT) { ADT = new Uint8Array(1 << 24); ADAPTERS.forEach(([, a], k) => { let h = 0; for (let i = 0; i < a.length; i++) h = ((h << 2) | BASE[a.charCodeAt(i)]) & 0xFFFFFF; ADT[h] = k + 1; }); }
+    const f = m.file, fid = m.fid, opts = m.opts || {};
+    const maxReads = opts.maxReads > 0 ? opts.maxReads : Infinity;
+    if (scanning) throw new Error('Another scan is running.');
+    scanning = true; stopReq = false;
+    try {
+      const head = new Uint8Array(await f.slice(0, 4).arrayBuffer());
+      const gz = head[0] === 31 && head[1] === 139;
+      if (!gz && head[0] !== 64) throw new Error(head[0] === 66 && head[1] === 90 && head[2] === 104 ? 'bzip2-compressed FASTQ is not supported; recompress with gzip.' : 'Not a FASTQ file: it should start with "@" (or be gzip-compressed).');
+      const P = 500, QB = 94, NA = ADAPTERS.length, DUPN = 200000;
+      const qh = new Float64Array(P * QB), comp = new Float64Array(P * 5), adPos = ADAPTERS.map(() => new Float64Array(P));
+      const lenHist = new Float64Array(1002), lenHist100 = new Float64Array(502), meanQ = new Float64Array(QB), gcHist = new Float64Array(101);
+      let reads = 0, bases = 0, anyAd = 0, lenMin = Infinity, lenMax = 0, qmin = 999, qmax = -1, nBases = 0;
+      const adReads = new Float64Array(NA);
+      const dup = new Map();
+      const lanes = new Map();
+      let firstHeader = '', partial = false;
+      const dec = new TextDecoder('latin1');
+      let pend = [], rest = '';
+      const gzr = gz ? new Gunzip(c => pend.push(dec.decode(c, { stream: true }))) : null;
+      const t0 = now();
+      let lastPost = t0, lastTick = t0, pos = 0;
+      const parse = (s, final) => {
+        let p = 0;
+        const L = s.length;
+        while (true) {
+          if (reads >= maxReads) { partial = true; return L; }
+          const e1 = s.indexOf('\n', p); if (e1 < 0) break;
+          const e2 = s.indexOf('\n', e1 + 1); if (e2 < 0) break;
+          const e3 = s.indexOf('\n', e2 + 1); if (e3 < 0) break;
+          let e4 = s.indexOf('\n', e3 + 1), lastLine = false;
+          if (e4 < 0) { if (final && e3 + 1 < L) { e4 = L; lastLine = true; } else break; }
+          if (s.charCodeAt(p) !== 64 || s.charCodeAt(e2 + 1) !== 43) throw new Error('Not valid FASTQ near read ' + (reads + 1) + ': each record should be 4 lines, starting with "@" and with "+" on line 3.');
+          const so = e1 + 1, se = s.charCodeAt(e2 - 1) === 13 ? e2 - 1 : e2, qo = e3 + 1, qe = s.charCodeAt(e4 - 1) === 13 ? e4 - 1 : e4;
+          const n = se - so;
+          if (qe - qo !== n && lastLine) break;
+          if (qe - qo !== n) throw new Error('Not valid FASTQ near read ' + (reads + 1) + ': sequence and quality lengths differ.');
+          if (!reads) firstHeader = s.slice(p, s.charCodeAt(e1 - 1) === 13 ? e1 - 1 : e1);
+          if (reads % 4093 === 0) {
+            const h = s.slice(p + 1, e1).split(/\s/)[0].split(':');
+            const key = h.length >= 7 ? h[2] + ':' + h[3] : h.length === 5 ? h[0] + ':' + h[1] : '';
+            if (key) lanes.set(key, (lanes.get(key) || 0) + 1);
+          }
+          reads++; bases += n;
+          if (n < lenMin) lenMin = n;
+          if (n > lenMax) lenMax = n;
+          lenHist[n > 1001 ? 1001 : n]++; lenHist100[Math.min(501, Math.floor(n / 100))]++;
+          let gc = 0, nn = 0, qs = 0, km = 0, valid = 0, seen = 0;
+          if (reads <= 20000) for (let i = 0; i < n; i++) { const q = s.charCodeAt(qo + i) - 33; if (q < qmin) qmin = q; if (q > qmax) qmax = q; }
+          for (let i = 0; i < n; i++) {
+            let q = s.charCodeAt(qo + i) - 33;
+            if (q < 0) q = 0; else if (q > 93) q = 93;
+            qs += q;
+            const b = BASE[s.charCodeAt(so + i) & 255];
+            if (b === 4) { nn++; valid = 0; }
+            else {
+              if (b === 1 || b === 2) gc++;
+              km = ((km << 2) | b) & 0xFFFFFF;
+              if (++valid >= 12) { const a = ADT[km]; if (a && !((seen >> a) & 1)) { seen |= 1 << a; const at = i - 11; adPos[a - 1][at < P ? at : P - 1]++; adReads[a - 1]++; } }
+            }
+            if (i < P) { qh[i * QB + q]++; comp[i * 5 + b]++; }
+          }
+          meanQ[Math.round(qs / Math.max(1, n))]++;
+          if (n > nn) gcHist[Math.round(100 * gc / (n - nn))]++;
+          if (seen & 0b11110) anyAd++;
+          if (reads <= DUPN) { const key = s.substring(so, n > 75 ? so + 50 : se); dup.set(key, (dup.get(key) || 0) + 1); }
+          p = e4 + 1;
+        }
+        return p;
+      };
+      for (pos = 0; pos < f.size && !partial; pos += CHUNK) {
+        if (stopReq) { partial = true; break; }
+        const end = Math.min(f.size, pos + CHUNK), last = end >= f.size;
+        const chunk = new Uint8Array(await f.slice(pos, end).arrayBuffer());
+        let txt;
+        if (gz) { gzr.push(chunk, last); txt = pend.join(''); pend = []; }
+        else txt = dec.decode(chunk, { stream: !last });
+        const s = rest + txt;
+        const used = parse(s, last);
+        rest = s.slice(used);
+        const t = now();
+        if (t - lastPost > 250) { lastPost = t; post({ type: 'progress', kind: 'fq', fid, done: end, total: f.size, records: reads, ms: t - t0 }); }
+        if (t - lastTick > 200) { lastTick = t; await tick(); }
+      }
+      const truncated = !partial && ((gzr && gzr.truncated) || rest.trim().length > 0);
+      // Phred offset: Phred+64 files never use characters below '@' (64)
+      if (qmin === 999) { qmin = 0; qmax = 0; }
+      const offset = qmin >= 31 && qmax > 41 ? 64 : 33;
+      const sh = offset - 33;
+      // duplication (FastQC-style, on the first reads)
+      let sampled = 0;
+      const lev = [0, 0, 0, 0, 0, 0, 0, 0];
+      const edges = [1, 2, 4, 9, 49, 99, 999, Infinity];
+      for (const v of dup.values()) { sampled += v; lev[edges.findIndex(e => v <= e)] += v; }
+      const top = [...dup.entries()].filter(([, v]) => v / Math.max(1, sampled) > 0.001).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([seq, v]) => {
+        const hit = ADAPTERS.find(([, a]) => seq.includes(a));
+        const homo = /(A{20,}|T{20,}|G{20,}|C{20,})/.exec(seq);
+        return { seq, count: v, source: hit ? hit[0] + (hit[0].startsWith('Poly') ? ' tail' : ' adapter') : homo ? 'Homopolymer run' : '' };
+      });
+      scanning = false;
+      post({ type: 'fqResult', id: m.id, fid, name: f.name, partial, truncated, gz, members: gzr ? gzr.members : 0, ms: now() - t0, bytesRead: Math.min(pos, f.size), size: f.size,
+        reads, bases, lenMin: reads ? lenMin : 0, lenMax, lenHist: Array.from(lenHist), lenHist100: Array.from(lenHist100), offset, P, QB, shift: sh,
+        qh: Array.from(qh), comp: Array.from(comp), meanQ: Array.from(meanQ), gcHist: Array.from(gcHist),
+        adapters: ADAPTERS.map(a => a[0]), adPos: adPos.map(a => Array.from(a)), adReads: Array.from(adReads), anyAd,
+        dup: { sampled, distinct: dup.size, levels: lev, top }, firstHeader, lanes: [...lanes.keys()] });
+    } catch (e) { scanning = false; throw e; }
+  }
+
   // ---------------- region query ----------------
-  async function region(m) {
+  async function region(m, C) {
+    const file = C.file, H = C.H;
     if (!H) throw new Error('No BAM loaded.');
     const A = ANN, tdec = new TextDecoder();
     const refID = m.refID, beg = Math.max(0, m.start), end = Math.min(H.refs[refID].len, m.end);
     const width = end - beg;
-    const so = startOffset(refID, beg, end);
+    const so = startOffset(C, refID, beg, end);
     if (so === null) throw new Error('Region browsing needs a coordinate-sorted BAM plus its .bai index, or a completed scan of a sorted BAM.');
     const binSize = Math.max(1, Math.ceil(width / 3000));
     const nbin = Math.ceil(width / binSize);
@@ -946,7 +1133,7 @@ function createEngine(post) {
     let n = 0, scanned = 0, seen = 0, truncated = false;
     const skipDup = !!m.skipDup;
     if (so >= 0) {
-      const r = new BGZF(file, Math.floor(so / 65536), so % 65536);
+      const r = new BGZF(file, Math.floor(so / 65536), so % 65536, H.raw);
       const blk = [];
       outer: while (true) {
         const avail = r.len - r.rp;
@@ -1084,7 +1271,7 @@ const sum = a => a.reduce((s, v) => s + (v || 0), 0);
 const normChr = n => { const s = String(n).replace(/^chr/i, ''), l = s.toLowerCase(); return ['m', 'mt', 'mito', 'mitochondrion', 'dmel_mitochondrion_genome'].includes(l) ? 'MT' : s; };
 
 // ---------------- engine (Web Worker with in-page fallback) ----------------
-let worker = null, engineMode = '';
+let worker = null, engineMode = '', workerUrl = null;
 const waits = [];
 function startEngine() {
   const src = $('#pako-src').textContent + '\n;\n' + $('#engine-src').textContent;
@@ -1102,6 +1289,7 @@ function startEngine() {
     try {
       const url = URL.createObjectURL(new Blob([src + '\nconst E=createEngine(m=>postMessage(m));onmessage=e=>E.handle(e.data);'], { type: 'text/javascript' }));
       const w = new Worker(url);
+      workerUrl = url;
       w.onmessage = e => { if (!done && e.data.type === 'pong') { done = true; worker = w; engineMode = 'worker'; resolve(); return; } onMsg(e.data); };
       w.onerror = ev => { if (!done) { ev.preventDefault && ev.preventDefault(); fallback(); } };
       w.postMessage({ type: 'ping' });
@@ -1129,9 +1317,19 @@ function onMsg(m) {
   if (m.type === 'error') addMsg(m.message, 'err');
 }
 
-// ---------------- state ----------------
-const S = { bam: null, bai: null, annotFile: null, hdr: null, baiInfo: null, annot: null, res: null, scanning: false, prog: null, annotLoading: null,
-  tab: 'overview', strandMode: null, msgs: [], opts: { maxRecords: 0, uniqMapq: 10, skipDup: false }, geneSort: { k: 'count', d: -1 }, geneQ: '', genePage: 0, juncQ: '', juncN: 100, chromSort: 'order' };
+// ---------------- state: one or more samples (BAM files) ----------------
+const SMP = [];
+let fidSeq = 0;
+const S = { cur: null, annotFile: null, annot: null, geneIndex: null, annotLoading: null,
+  tab: 'overview', msgs: [], opts: { maxRecords: 0, uniqMapq: 10, skipDup: false, fqMax: 0 }, fqSel: 0, fqRead: 1, fqRunning: false, fqStop: false, geneSort: { k: 'count', d: -1 }, geneQ: '', genePage: 0, juncQ: '', juncN: 100, chromSort: 'order',
+  stopping: false, queueRunning: false, queueStop: false, studyMode: null, markers: '', studySeen: false };
+// the detail tabs read S.hdr, S.res, ... : these always refer to the sample being viewed
+for (const k of ['bai', 'hdr', 'baiInfo', 'res', 'prog', 'demo', 'strandMode']) Object.defineProperty(S, k, { get() { return S.cur ? S.cur[k] : null; }, set(v) { if (S.cur) S.cur[k] = v; } });
+Object.defineProperty(S, 'bam', { get() { return S.cur ? S.cur.file : null; } });
+Object.defineProperty(S, 'scanning', { get() { return !!S.cur && S.cur.status === 'scanning'; } });
+const isStudy = () => SMP.length > 1;
+const anyScanning = () => SMP.some(s => s.status === 'scanning');
+function newSample(file) { return { fid: ++fidSeq, file, bai: null, hdr: null, baiInfo: null, res: null, prog: null, demo: false, strandMode: null, status: 'opening', err: '', name: '', group: '', animal: '', batch: '', include: true, guessed: false }; }
 
 function addMsg(text, kind = '') { S.msgs.push({ text, kind }); renderStatus(); }
 
@@ -1141,13 +1339,17 @@ $('#pickBtn').onclick = () => fileIn.click();
 $('#addBtn').onclick = () => fileIn.click();
 fileIn.onchange = () => { intake([...fileIn.files]); fileIn.value = ''; };
 $('#newBtn').onclick = async () => {
-  if (S.scanning) { S.stopping = true; send({ type: 'stop' }); await S.scanPromise; }
+  if (anyScanning()) { stopScans(); while (S.queueRunning) await new Promise(r => setTimeout(r, 50)); }
+  if (S.fqRunning) { stopFq(); while (S.fqRunning) await new Promise(r => setTimeout(r, 50)); }
+  FQ.length = 0; S.fqSel = 0; S.fqRead = 1;
   await send({ type: 'reset' }, 'resetDone');
   CH.clear(); ro.disconnect(); hideTip();
-  Object.assign(S, { bam: null, bai: null, annotFile: null, hdr: null, baiInfo: null, annot: null, geneIndex: null, res: null, scanning: false, stopping: false, prog: null, tab: 'overview', strandMode: null, msgs: [], demo: false, geneQ: '', genePage: 0, juncQ: '', juncN: 100 });
+  SMP.length = 0; S.cur = null; STUDY.key = '';
+  Object.assign(S, { annotFile: null, annot: null, geneIndex: null, stopping: false, queueStop: false, tab: 'overview', msgs: [], geneQ: '', genePage: 0, juncQ: '', juncN: 100, studyMode: null, markers: '', studySeen: false });
   Object.assign(BR, { refID: null, data: null, sel: null, err: '' });
   $('#app').hidden = true; $('#intro').hidden = false; $('#addBtn').hidden = true; $('#newBtn').hidden = true;
-  const b = $('#demoBtn'); b.disabled = false; b.textContent = 'Try the demo data';
+  $('#demoBtn').disabled = false; $('#demoBtn').textContent = 'Try the demo data';
+  $('#demoStudyBtn').disabled = false; $('#demoStudyBtn').textContent = 'Try a demo study (6 samples)';
   renderAll(); window.scrollTo(0, 0);
 };
 $('#demoBtn').onclick = async () => {
@@ -1155,6 +1357,12 @@ $('#demoBtn').onclick = async () => {
   await new Promise(r => setTimeout(r, 30));
   const d = makeDemo();
   intake([d.bam, d.gtf], true);
+};
+$('#demoStudyBtn').onclick = async () => {
+  const b = $('#demoStudyBtn'); b.disabled = true; b.innerHTML = '<span class="spin"></span> Simulating 6 samples…';
+  await new Promise(r => setTimeout(r, 30));
+  const d = makeDemoStudy();
+  intake([...d.bams, ...d.fqs, d.gtf], true);
 };
 let dragDepth = 0;
 addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; $('#drop').classList.add('over'); });
@@ -1168,67 +1376,160 @@ function classify(f) {
   if (n.endsWith('.bai')) return 'bai';
   if (/\.(gtf|gff|gff3|bed)(\.gz)?$/.test(n) || /\.bed\d+(\.gz)?$/.test(n)) return 'annot';
   if (/\.(cram|crai|sam|csi)(\.gz)?$/.test(n)) return 'unsupported';
+  if (/\.(fq|fastq)(\.gz)?$/.test(n)) return 'fastq';
+  if (/\.(fq|fastq)\.(bz2|xz|zst)$/.test(n)) return 'unsupported';
   return 'unknown';
 }
 async function intake(files, demo) {
-  const by = { bam: [], bai: [], annot: [], unsupported: [], unknown: [] };
+  const by = { bam: [], bai: [], annot: [], unsupported: [], unknown: [], fastq: [] };
   for (const f of files) by[classify(f)].push(f);
   showApp();
   for (const f of by.unsupported) addMsg(f.name + ': CRAM, SAM and CSI files are not supported. Convert with "samtools view -b" (and "samtools index") first.', 'err');
   for (const f of by.unknown) addMsg(f.name + ': not a recognised file type (expected .bam, .bai, .gtf, .gff3 or .bed).', 'err');
-  if (by.bam.length > 1) addMsg('Several BAM files were dropped; opening ' + by.bam[0].name + ' only. Use New session to open another.', '');
-  const bam = by.bam[0];
-  let bai = by.bai.find(f => bam && (f.name === bam.name + '.bai' || f.name === bam.name.replace(/\.bam$/i, '.bai'))) || by.bai[0];
+  if (by.annot.length > 1) addMsg('Several annotation files were dropped; using ' + by.annot[0].name + '.', '');
   if (by.annot[0]) await loadAnnot(by.annot[0]);
-  if (bam) {
-    if (S.scanning) { S.stopping = true; send({ type: 'stop' }); await S.scanPromise; }
-    S.bam = bam; S.bai = null; S.baiInfo = null; S.res = null; S.hdr = null; S.demo = !!demo; BR.data = null; BR.refID = null;
-    renderAll();
-    try { S.hdr = await send({ type: 'open', file: bam }, 'header'); }
-    catch (e) { addMsg(e.message, 'err'); S.bam = null; renderAll(); return; }
-    if (bai) await loadBai(bai);
-    renderAll();
-    startScan();
-  } else if (bai) {
-    if (!S.hdr) addMsg('Add the BAM file that goes with ' + bai.name + '.', ''); else { await loadBai(bai); renderAll(); }
+  const added = [];
+  for (const f of by.bam) {
+    if (SMP.some(s => s.file.name === f.name && s.file.size === f.size)) { addMsg(f.name + ' is already loaded.', ''); continue; }
+    const smp = newSample(f);
+    smp.demo = !!demo;
+    SMP.push(smp);
+    if (!S.cur) S.cur = smp;
+    renderChips(); renderStatus();
+    try { smp.hdr = await send({ type: 'open', fid: smp.fid, file: f }, 'header'); smp.status = 'queued'; added.push(smp); }
+    catch (e) {
+      addMsg(f.name + ': ' + e.message, 'err');
+      SMP.splice(SMP.indexOf(smp), 1); send({ type: 'close', fid: smp.fid });
+      if (S.cur === smp) S.cur = SMP[0] || null;
+    }
   }
-  renderChips();
+  for (const b of by.bai) {
+    const base = b.name.replace(/\.bai$/i, '');
+    const t = SMP.find(s => !s.bai && s.hdr && (s.file.name === base || s.file.name.replace(/\.bam$/i, '') === base)) || (SMP.length === 1 && !SMP[0].bai ? SMP[0] : null);
+    if (t) await loadBai(t, b); else addMsg(b.name + ': no loaded BAM has a matching name (expected ' + base + ').', '');
+  }
+  let fqAdded = 0;
+  for (const f of by.fastq) {
+    if (FQ.some(x => x.file.name === f.name && x.file.size === f.size)) { addMsg(f.name + ' is already loaded.', ''); continue; }
+    const pp = fqParse(f.name);
+    FQ.push({ fid: ++fidSeq, file: f, sample: pp.sample, read: pp.read, lane: pp.lane, status: 'queued', prog: null, res: null, err: '', demo: !!demo });
+    fqAdded++;
+  }
+  if (added.length) {
+    nameSamples(); guessDesign();
+    if (isStudy() && !S.studySeen) { S.tab = 'study'; S.studySeen = true; }
+  }
+  if (fqAdded && !SMP.length) S.tab = 'fastq';
+  renderAll();
+  if (added.length) runQueue();
+  if (fqAdded) runFqQueue();
 }
-async function loadBai(f) {
-  try { S.baiInfo = await send({ type: 'bai', file: f }, 'bai'); S.bai = f; }
+async function loadBai(smp, f) {
+  try { smp.baiInfo = await send({ type: 'bai', fid: smp.fid, file: f }, 'bai'); smp.bai = f; }
   catch (e) { addMsg(f.name + ': ' + e.message, 'err'); }
 }
 async function loadAnnot(f) {
   S.annotLoading = { name: f.name, frac: 0 }; renderStatus(); renderChips();
   try {
     S.annot = await send({ type: 'annot', file: f }, 'annot'); S.annotFile = f;
-    if (S.res && S.res.annot) { S.res.annot = null; S.res.junc.ann = S.res.junc.ann.map(() => null); }
+    for (const s of SMP) if (s.res && s.res.annot) { s.res.annot = null; s.res.junc.ann = s.res.junc.ann.map(() => null); }
     const g = S.annot.genes;
     S.geneIndex = new Map();
     g.name.forEach((n, i) => { const k = String(n).toLowerCase(); if (!S.geneIndex.has(k)) S.geneIndex.set(k, i); });
     g.id.forEach((n, i) => { const k = String(n).toLowerCase(); if (!S.geneIndex.has(k)) S.geneIndex.set(k, i); });
+    STUDY.key = '';
   } catch (e) { addMsg(f.name + ': ' + e.message, 'err'); }
   S.annotLoading = null;
   renderAll();
 }
 function onAnnotProgress(m) { if (S.annotLoading) { S.annotLoading.frac = m.frac; S.annotLoading.lines = m.lines; renderStatus(); } }
 
-function startScan() { if (!S.hdr || S.scanning) return; S.scanPromise = runScanUI(); return S.scanPromise; }
-async function runScanUI() {
-  const bamAtStart = S.bam;
-  S.scanning = true; S.stopping = false; S.prog = { done: 0, total: 1, records: 0, ms: 0 }; S.res = null; S.strandMode = null;
+// ---------------- scan queue: one sample at a time ----------------
+async function runQueue() {
+  if (S.queueRunning) return;
+  S.queueRunning = true; S.queueStop = false;
+  let smp;
+  while (!S.queueStop && (smp = SMP.find(s => s.status === 'queued'))) await scanSample(smp);
+  S.queueRunning = false; S.stopping = false;
+  renderAll();
+}
+async function scanSample(smp) {
+  smp.status = 'scanning'; smp.prog = { done: 0, total: 1, records: 0, ms: 0 }; smp.res = null; smp.strandMode = null; STUDY.key = '';
   renderAll();
   try {
-    const res = await send({ type: 'scan', opts: S.opts }, 'result');
-    if (S.bam === bamAtStart) S.res = res;
-  } catch (e) { addMsg('Scan failed: ' + e.message, 'err'); }
-  S.scanning = false; S.stopping = false;
-  if (S.bam !== bamAtStart) return;
-  if (S.res && S.res.annot) S.strandMode = inferStrand(S.res).mode;
+    const res = await send({ type: 'scan', fid: smp.fid, opts: S.opts }, 'result');
+    smp.res = res; smp.status = 'done';
+    if (res.annot) smp.strandMode = inferStrand(res).mode;
+    smp.include = !(res.partial || res.truncated);
+  } catch (e) { smp.status = 'failed'; smp.err = e.message; addMsg(smp.file.name + ': scan failed: ' + e.message, 'err'); }
+  STUDY.key = '';
+  if (!SMP.includes(smp)) return;
   renderAll();
-  if (S.tab === 'browser' && BR.refID == null) initBrowser();
+  if (S.cur === smp && S.tab === 'browser' && BR.refID == null) initBrowser();
 }
-function onProgress(m) { S.prog = m; renderStatus(); renderKpis(); }
+function queueAll() { for (const s of SMP) if (s.status !== 'scanning' && s.hdr) s.status = 'queued'; S.queueStop = false; runQueue(); }
+function queueOne(smp) { if (smp.status !== 'scanning') { smp.status = 'queued'; S.queueStop = false; runQueue(); } }
+function startScan() { if (S.cur) queueOne(S.cur); }
+function stopScans() { S.stopping = true; S.queueStop = true; send({ type: 'stop' }); renderStatus(); }
+function stopFq() { S.fqStop = true; const pool = getPool(); if (pool.length) pool.forEach(w => w.postMessage({ type: 'stop' })); else send({ type: 'stop' }); renderStatus(); }
+function onProgress(m) {
+  if (m.kind === 'fq') { const f = FQ.find(x => x.fid === m.fid); if (f) { f.prog = m; renderFqLive(false); } return; }
+  const smp = SMP.find(s => s.fid === m.fid);
+  if (!smp) return;
+  smp.prog = m;
+  if (S.tab === 'study') { renderStatus(); const c = $('#st-' + smp.fid); if (c) c.textContent = statusText(smp); }
+  else if (smp === S.cur) { renderStatus(); renderKpis(); }
+}
+function statusText(s) {
+  if (s.status === 'scanning') return s.prog && s.prog.total ? 'Scanning ' + Math.round(100 * s.prog.done / s.prog.total) + '%' : 'Scanning';
+  if (s.status === 'done') return s.res && s.res.truncated ? 'Incomplete file' : s.res && s.res.partial ? 'Partial scan' : 'Done';
+  return { queued: 'Waiting', opening: 'Opening', failed: 'Failed' }[s.status] || s.status;
+}
+function selectSample(smp) {
+  if (!smp || S.cur === smp) return;
+  const keep = BR.refID != null && S.hdr && smp.hdr ? smp.hdr.refs.findIndex(r => r.name === S.hdr.refs[BR.refID].name) : -1;
+  S.cur = smp;
+  BR.data = null; BR.sel = null;
+  if (keep >= 0) BR.refID = keep; else BR.refID = null;
+  renderAll();
+}
+async function removeSample(smp) {
+  if (smp.status === 'scanning') return;
+  SMP.splice(SMP.indexOf(smp), 1);
+  send({ type: 'close', fid: smp.fid });
+  if (S.cur === smp) { S.cur = SMP[0] || null; BR.data = null; BR.refID = null; }
+  if (!isStudy() && S.tab === 'study') S.tab = 'overview';
+  STUDY.key = '';
+  renderAll();
+}
+function nameSamples() {
+  const stem = bamStem;
+  const fresh = SMP.filter(s => !s.name);
+  const sm = s => { const v = [...new Set((s.hdr?.rg || []).map(r => r.SM).filter(Boolean))]; return v.length === 1 ? v[0] : ''; };
+  const allSM = SMP.map(s => s.name || sm(s));
+  const smUnique = allSM.every(Boolean) && new Set(allSM).size === allSM.length;
+  for (const s of fresh) s.name = (smUnique && sm(s)) || stem(s.file.name);
+  const seen = new Map();
+  for (const s of SMP) { const k = s.name; const n = (seen.get(k) || 0) + 1; seen.set(k, n); if (n > 1) s.name = k + '_' + n; }
+}
+function guessDesign() {
+  const ss = SMP.filter(s => s.hdr);
+  if (ss.length < 4 || ss.some(s => s.group && !s.guessed)) return;
+  const toks = ss.map(s => s.name.split(/[_\-.\s]+/).filter(Boolean));
+  const L = Math.min(...toks.map(t => t.length));
+  const cand = [];
+  for (let p = 0; p < L; p++) {
+    const vals = toks.map(t => t[p]), lev = [...new Set(vals)];
+    if (lev.length < 2 || lev.length >= ss.length) continue;
+    if (Math.min(...lev.map(v => vals.filter(x => x === v).length)) < 2) continue;
+    cand.push({ vals, lev, idLike: lev.every(v => /^(rep|r|n|s|sample|rat|mouse|m|a|animal|id|ind)?[-]?\d+$/i.test(v)) });
+  }
+  const grp = cand.find(c => !c.idLike);
+  if (!grp) return;
+  ss.forEach((s, i) => { s.group = grp.vals[i]; s.guessed = true; });
+  const an = cand.find(c => c !== grp && c.lev.every(l => new Set(grp.vals.filter((_, i) => c.vals[i] === l)).size >= 2));
+  if (an) ss.forEach((s, i) => { s.animal = an.vals[i]; });
+}
 
 function showApp() { $('#intro').hidden = true; $('#app').hidden = false; $('#addBtn').hidden = false; $('#newBtn').hidden = false; setTopH(); }
 function setTopH() { document.documentElement.style.setProperty('--toph', $('#top').offsetHeight + 'px'); }
@@ -1267,8 +1568,9 @@ function geneRows() {
 function renderAll() { renderChips(); renderStatus(); renderKpis(); renderTabs(); renderPanel(); }
 function renderChips() {
   const ch = [];
-  if (S.bam) ch.push(['BAM', S.bam.name, fmtBytes(S.bam.size)]);
-  if (S.bai) ch.push(['Index', S.bai.name, '']);
+  if (isStudy()) ch.push(['BAM', SMP.length + ' BAM files', fmtBytes(sum(SMP.map(s => s.file.size)))]);
+  else { if (S.bam) ch.push(['BAM', S.bam.name, fmtBytes(S.bam.size)]); if (S.bai) ch.push(['Index', S.bai.name, '']); }
+  if (FQ.length) ch.push(['FASTQ', FQ.length + ' FASTQ file' + (FQ.length > 1 ? 's' : ''), fmtBytes(sum(FQ.map(f => f.file.size)))]);
   if (S.annotFile) ch.push(['Genes', S.annotFile.name, S.annot ? fmt(S.annot.nGenes) + ' genes' : '']);
   else if (S.annotLoading) ch.push(['Genes', S.annotLoading.name, 'reading…']);
   $('#chips').innerHTML = ch.map(([k, n, x]) => `<span class="chip" title="${esc(k + ': ' + n)}"><b>${esc(n)}</b>${x ? `<i>${esc(x)}</i>` : ''}</span>`).join('');
@@ -1278,7 +1580,12 @@ function renderStatus() {
   const el = $('#status');
   if (!el) return;
   const h = S.hdr, parts = [];
-  if (h) {
+  const fqTab = S.tab === 'fastq' && FQ.length > 0;
+  const study = (S.tab === 'study' && isStudy()) || fqTab;
+  if (fqTab) parts.push(fqStatusHtml());
+  else if (study) parts.push(studyStatusHtml());
+  else if (isStudy()) parts.push(`<label class="smpsel">Viewing sample <select id="smpSel">${SMP.map((x, i) => `<option value="${x.fid}" ${x === S.cur ? 'selected' : ''}>${i + 1}. ${esc(x.name)}${x.group ? ' (' + esc(x.group) + ')' : ''} · ${esc(statusText(x))}</option>`).join('')}</select></label>`);
+  if (study) {} else if (h) {
     const so = h.hd?.SO || (S.res ? (S.res.sorted ? 'coordinate (detected; header says nothing)' : 'not sorted (header says nothing)') : 'not stated in header');
     const meta = [
       ['Size', fmtBytes(h.size)], h.raw && ['Compression', 'none'], aligner() && ['Aligner', aligner()], ['Sort order', so],
@@ -1287,34 +1594,41 @@ function renderStatus() {
     parts.push(`<div class="st-head"><h2>${esc(h.name)}</h2></div><div class="meta">${meta.map(([k, v]) => `<span>${esc(k)} <b>${esc(v)}</b></span>`).join('')}${S.demo ? '<span>Simulated demo data</span>' : ''}</div>`);
   } else if (S.bam) parts.push(`<div class="st-head"><h2>${esc(S.bam.name)}</h2></div><div class="meta"><span><span class="spin"></span> Reading header…</span></div>`);
   else parts.push(`<div class="st-head"><h2>No BAM loaded yet</h2></div><p class="mute">Add a .bam file with the Add files button or by dropping it on the page.</p>`);
+  if (!study && S.cur && S.cur.status === 'queued') parts.push(`<p class="small mute">Waiting to be scanned${SMP.filter(x => x.status === 'queued').length > 1 ? ' (' + (SMP.filter(x => x.status === 'queued').indexOf(S.cur) + 1) + ' in the queue)' : ''}.${S.queueStop ? ' Scanning is paused. <button class="btn sm" id="resumeBtn">Resume</button>' : ''}</p>`);
   if (S.annotLoading) parts.push(`<div class="prog"><div class="bar"><i style="width:${(100 * S.annotLoading.frac).toFixed(1)}%"></i></div><span class="small mute">Reading ${esc(S.annotLoading.name)}${S.annotLoading.lines ? ' · ' + fmt(S.annotLoading.lines) + ' lines' : ''}</span></div>`);
-  if (S.scanning && S.prog) {
+  if (study) {} else if (S.scanning && S.prog) {
     const p = S.prog, f = p.total ? p.done / p.total : 0, rate = p.ms ? p.done / p.ms * 1000 : 0, eta = rate ? (p.total - p.done) / rate * 1000 : 0;
-    parts.push(`<div class="prog"><div class="bar" role="progressbar" aria-valuenow="${Math.round(f * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${(100 * f).toFixed(1)}%"></i></div><button class="btn sm" id="stopBtn" ${S.stopping ? 'disabled' : ''}>${S.stopping ? 'Stopping…' : 'Stop and show results'}</button>
+    parts.push(`<div class="prog"><div class="bar" role="progressbar" aria-valuenow="${Math.round(f * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${(100 * f).toFixed(1)}%"></i></div><button class="btn sm" id="stopBtn" ${S.stopping ? 'disabled' : ''}>${S.stopping ? 'Stopping…' : isStudy() ? 'Stop scanning' : 'Stop and show results'}</button>
       <span class="small mute" style="grid-column:1/-1">${(100 * f).toFixed(0)}% · ${fmt(p.records)} records · ${fmtBytes(p.done)} of ${fmtBytes(p.total)}${rate ? ' · ' + fmtBytes(rate) + '/s · about ' + fmtDur(eta) + ' left' : ''}${engineMode === 'page' ? ' · running on the page (background worker unavailable)' : ''}</span></div>`);
   } else if (S.res) {
     const r = S.res;
     parts.push(`<div class="small mute">${r.partial ? `<b style="color:var(--ink)">Partial scan</b>: stopped after ${fmt(r.flag.total)} records (${pct(r.bytesRead, r.bytesTotal, 0)} of the file). Every number below describes only that part${r.sorted ? ', which in a sorted BAM is the first chromosomes only' : ''}.` : `Scanned all ${fmt(r.flag.total)} records in ${fmtDur(r.ms)}.`}</div>`);
-    if (S.annot && !r.annot) parts.push(`<div class="callout">Gene annotation loaded after the scan. <button class="btn sm" id="rescan2">Re-scan to count reads per gene</button></div>`);
+    if (S.annot && !r.annot) parts.push(`<div class="callout">Gene annotation loaded after the scan. <button class="btn sm" id="rescan2">${isStudy() ? 'Re-scan all samples to count genes' : 'Re-scan to count reads per gene'}</button></div>`);
     parts.push(`<details class="settings"><summary>Scan settings</summary><div class="setgrid">
       <label>Stop after this many records (0 = whole file)<input type="number" id="optMax" min="0" step="1000000" value="${S.opts.maxRecords}"></label>
       <label>Unique if MAPQ ≥ (only when there is no NH tag)<input type="number" id="optMapq" min="0" max="255" value="${S.opts.uniqMapq}"></label>
       <label class="chk"><input type="checkbox" id="optDup" ${S.opts.skipDup ? 'checked' : ''}> Leave out reads flagged as duplicates when counting genes</label>
-      <button class="btn sm" id="rescan">Re-scan</button></div></details>`);
+      <button class="btn sm" id="rescan">${isStudy() ? 'Re-scan all samples' : 'Re-scan'}</button></div></details>`);
   }
-  if (h && h.eofOk === false) S.msgs.some(m => m.eof) || S.msgs.push({ text: 'The file has no BGZF end-of-file marker, so it may be truncated (an interrupted copy or download). Results cover what could be read.', kind: 'err', eof: true });
-  if (h && h.raw) S.msgs.some(m => m.raw) || S.msgs.push({ text: 'This BAM is uncompressed: it holds the raw BAM records without the gzip (BGZF) blocks normal BAM files use. A browser usually does this when a server labels the download as gzip-encoded and it is unpacked on arrival. The data are fine and this page reads it; samtools view -b -o recompressed.bam ' + h.name + ' makes it about 3–4 times smaller and lets samtools index it.', kind: '', raw: true });
-  if (S.res && S.res.truncated) S.msgs.some(m => m.trunc) || S.msgs.push({ text: 'The file ends in the middle of a record, so it is incomplete (an interrupted download or copy, or an upload size limit). Everything shown comes from the part that was there; download the file again for complete results.', kind: 'err', trunc: true });
+  if (!study && h && h.eofOk === false) S.msgs.some(m => m.eof) || S.msgs.push({ text: 'The file has no BGZF end-of-file marker, so it may be truncated (an interrupted copy or download). Results cover what could be read.', kind: 'err', eof: true });
+  if (!study && h && h.raw) S.msgs.some(m => m.raw) || S.msgs.push({ text: 'This BAM is uncompressed: it holds the raw BAM records without the gzip (BGZF) blocks normal BAM files use. A browser usually does this when a server labels the download as gzip-encoded and it is unpacked on arrival. The data are fine and this page reads it; samtools view -b -o recompressed.bam ' + h.name + ' makes it about 3–4 times smaller and lets samtools index it.', kind: '', raw: true });
+  if (!study && S.res && S.res.truncated) S.msgs.some(m => m.trunc) || S.msgs.push({ text: 'The file ends in the middle of a record, so it is incomplete (an interrupted download or copy, or an upload size limit). Everything shown comes from the part that was there; download the file again for complete results.', kind: 'err', trunc: true });
   if (S.msgs.length) parts.push(`<div class="msgs">${S.msgs.map((m, i) => `<div class="msg ${m.kind}"><span>${esc(m.text)}</span><button class="x" data-i="${i}" aria-label="Dismiss">×</button></div>`).join('')}</div>`);
   el.innerHTML = parts.join('');
-  const sb = $('#stopBtn'); if (sb) sb.onclick = () => { S.stopping = true; sb.disabled = true; sb.textContent = 'Stopping…'; send({ type: 'stop' }); };
-  const rs = () => { S.opts.maxRecords = Math.max(0, +$('#optMax').value || 0); S.opts.uniqMapq = Math.max(0, Math.min(255, +$('#optMapq').value || 0)); S.opts.skipDup = $('#optDup').checked; startScan(); };
+  const sb = $('#stopBtn'); if (sb) sb.onclick = () => { sb.disabled = true; sb.textContent = 'Stopping…'; stopScans(); };
+  if ($('#resumeBtn')) $('#resumeBtn').onclick = () => { S.queueStop = false; runQueue(); };
+  if ($('#smpSel')) $('#smpSel').onchange = e => selectSample(SMP.find(x => x.fid === +e.target.value));
+  if ($('#fqStop')) $('#fqStop').onclick = () => stopFq();
+  if ($('#fqResume')) $('#fqResume').onclick = () => runFqQueue();
+  if ($('#fqRescan')) $('#fqRescan').onclick = () => { S.opts.fqMax = Math.max(0, +$('#optFqMax').value || 0); FQ.forEach(f => { if (f.status !== 'scanning') f.status = 'queued'; }); renderAll(); runFqQueue(); };
+  const rs = () => { if ($('#optMax')) { S.opts.maxRecords = Math.max(0, +$('#optMax').value || 0); S.opts.uniqMapq = Math.max(0, Math.min(255, +$('#optMapq').value || 0)); S.opts.skipDup = $('#optDup').checked; } if (isStudy()) queueAll(); else startScan(); };
   if ($('#rescan')) $('#rescan').onclick = rs;
   if ($('#rescan2')) $('#rescan2').onclick = rs;
   $$('.msg .x', el).forEach(b => b.onclick = () => { S.msgs.splice(+b.dataset.i, 1); renderStatus(); });
 }
 function renderKpis() {
   const el = $('#kpis'), r = S.res;
+  if ((S.tab === 'study' && isStudy()) || S.tab === 'fastq') { el.hidden = true; el.innerHTML = ''; return; }
   const k = [];
   if (r) {
     const f = r.flag, mt = mitoIdx(), mtReads = sum(mt.map(i => r.refReads[i]));
@@ -1341,9 +1655,15 @@ function renderKpis() {
   el.hidden = !k.length;
 }
 function renderTabs() {
+  if (S.tab === 'study' && !isStudy()) S.tab = SMP.length ? 'overview' : 'fastq';
+  if (S.tab === 'fastq' && !FQ.length) S.tab = 'overview';
+  if (!SMP.length && FQ.length) S.tab = 'fastq';
   $$('#tabs button').forEach(b => {
+    if (b.dataset.tab === 'study') b.hidden = !isStudy();
+    else if (b.dataset.tab === 'fastq') b.hidden = !FQ.length;
+    else b.hidden = !SMP.length && FQ.length > 0;
     b.setAttribute('aria-selected', b.dataset.tab === S.tab);
-    b.onclick = () => { S.tab = b.dataset.tab; renderTabs(); renderPanel(); };
+    b.onclick = () => { S.tab = b.dataset.tab; renderTabs(); renderStatus(); renderKpis(); renderPanel(); };
   });
 }
 
@@ -1354,7 +1674,8 @@ const ro = new ResizeObserver(es => { for (const e of es) drawFig(e.target); });
 function fig(title, sub, spec, cls = '') {
   const id = 'c' + (++chartSeq);
   CH.set(id, spec);
-  return `<figure class="card"><figcaption><h4>${esc(title)}</h4>${sub ? `<p class="sub">${esc(sub)}</p>` : ''}</figcaption><div class="fig ${cls}" data-chart="${id}"></div></figure>`;
+  const lg = spec.legend ? `<div class="legend">${spec.legend.map(([n, c, dash]) => `<span><i style="${dash ? 'height:0;border-top:2px dashed ' + c + ';background:none;width:14px' : 'background:' + c}"></i>${esc(n)}</span>`).join('')}</div>` : '';
+  return `<figure class="card"><figcaption><h4>${esc(title)}</h4>${sub ? `<p class="sub">${esc(sub)}</p>` : ''}</figcaption><div class="fig ${cls}" data-chart="${id}"></div>${lg}</figure>`;
 }
 function mountFigs(root) { $$('.fig[data-chart]', root).forEach(el => { ro.observe(el); drawFig(el); }); }
 function niceStep(max, n) {
@@ -1379,9 +1700,10 @@ function drawFig(el) {
   const yfmt = spec.yfmt || fmtC;
   const ticks = [];
   for (let v = yMin; v <= top + 1e-9; v += step) ticks.push(v);
-  const lw = Math.max(...ticks.map(t => yfmt(t).length)) * 7 + 10;
+  const lw = Math.max(...ticks.map(t => yfmt(t).length)) * 7.5 + 16;
   const m = { l: Math.max(30, lw), r: 10, t: 10, b: spec.xTitle ? 44 : 28 };
   const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  if (pw < 40 || ph < 40) return;
   const Y = v => m.t + ph - (v - yMin) / (top - yMin) * ph;
   const band = pw / n;
   const X = i => m.l + band * (i + 0.5);
@@ -1457,8 +1779,11 @@ function renderPanel() {
   const t = S.tab;
   let html = '';
   const r = S.res;
-  const waiting = `<div class="empty"><h3>${S.scanning ? 'Scanning the file…' : S.hdr ? 'No results yet' : 'Waiting for a BAM file'}</h3><p class="mute">${S.scanning ? 'This tab fills in when the scan finishes. You can stop early with “Stop and show results”.' + (S.baiInfo ? ' The Browser and Header tabs work already.' : ' The Header tab works already.') : ''}</p></div>`;
-  if (t === 'overview') html = r ? overviewHtml(r) : waiting;
+  const queued = S.cur && S.cur.status === 'queued';
+  const waiting = `<div class="empty"><h3>${S.scanning ? 'Scanning the file…' : queued ? 'Waiting to be scanned' : S.hdr ? 'No results yet' : 'Waiting for a BAM file'}</h3><p class="mute">${S.scanning ? 'This tab fills in when the scan finishes. You can stop early with “Stop and show results”.' + (S.baiInfo ? ' The Browser and Header tabs work already.' : ' The Header tab works already.') : ''}</p></div>`;
+  if (t === 'study') html = studyHtml();
+  else if (t === 'fastq') html = fastqHtml();
+  else if (t === 'overview') html = r ? overviewHtml(r) : waiting;
   else if (t === 'reads') html = r ? readsHtml(r) : waiting;
   else if (t === 'splicing') html = r ? splicingHtml(r) : waiting;
   else if (t === 'chroms') html = r || S.baiInfo ? chromsHtml(r) : waiting;
@@ -1476,6 +1801,8 @@ function bindPanel(el) {
   });
   $$('[data-copy]', el).forEach(b => b.onclick = () => copyText(COPY[b.dataset.copy](), b));
   $$('[data-save]', el).forEach(b => b.onclick = () => { const [name, k] = b.dataset.save.split('|'); saveFile(name, COPY[k]()); });
+  if (S.tab === 'study') bindStudy(el);
+  if (S.tab === 'fastq') bindFastq(el);
   if (S.tab === 'genes') bindGenes(el);
   if (S.tab === 'splicing') bindJunctions(el);
   if (S.tab === 'chroms') bindChroms(el);
@@ -1496,7 +1823,9 @@ function notes(r) {
   if (r.truncated) add('crit', 'Incomplete file', fmt(r.flag.total) + ' records read', 'The file stops in the middle of a record. Every figure here covers only the part that exists' + (r.sorted ? ', which in a sorted BAM means the first chromosome or two' : '') + '. Download the file again.');
   if (r.partial) add('info', 'Partial scan', pct(r.bytesRead, r.bytesTotal, 0) + ' of file', 'The figures describe only the part of the file that was read.' + (r.sorted ? ' Because the file is sorted by position, that part covers the first chromosomes only, so per-chromosome and mitochondrial figures are biased.' : ''));
   const unm = f.primary - f.primaryMapped;
-  if (unm === 0 && f.primary > 0) add('info', 'Mapping rate', 'not measurable', 'The BAM holds no unmapped reads, so the aligner probably left them out (STAR does this by default; use --outSAMunmapped Within to keep them). Take the mapping rate from the aligner\'s log instead, e.g. STAR\'s Log.final.out.');
+  const fqL = S.cur && fqFor(S.cur);
+  if (fqL) { const m = f.primaryMapped / fqL.all.reads; add(m >= 0.9 ? 'good' : m >= 0.75 ? 'info' : 'warn', 'Mapping rate (of all sequenced reads)', pct(f.primaryMapped, fqL.all.reads), `Measured against the ${fmt(fqL.all.reads)} reads in the matching FASTQ files${f.primary < fqL.all.reads ? ', which include ' + fmt(fqL.all.reads - f.primary) + ' reads the BAM left out' : ''}. ` + (m >= 0.9 ? 'Typical of a good RNA-seq library.' : m >= 0.75 ? 'Acceptable, though below the 90% usually seen.' : 'Low: check the species and genome build, adapter content and contamination.')); }
+  else if (unm === 0 && f.primary > 0) add('info', 'Mapping rate', 'not measurable', 'The BAM holds no unmapped reads, so the aligner probably left them out (STAR does this by default; use --outSAMunmapped Within to keep them). Take the mapping rate from the aligner\'s log instead (e.g. STAR\'s Log.final.out), or add this sample\'s FASTQ files to measure it here.');
   else { const m = f.primaryMapped / f.primary; add(m >= 0.9 ? 'good' : m >= 0.75 ? 'info' : 'warn', 'Mapping rate', pct(f.primaryMapped, f.primary), m >= 0.9 ? 'Typical of a good RNA-seq library aligned to the right genome (usually above 90%).' : m >= 0.75 ? 'Acceptable but below the 90% usually seen. Adapter read-through, short inserts or contamination can lower it.' : 'Low. Check that the reference is the right species and build, and look for adapter content, rRNA or contamination.'); }
   const u = r.pm ? r.uniq / r.pm : 0;
   add(u >= 0.8 ? 'good' : u >= 0.6 ? 'info' : 'warn', 'Unique among mapped reads', pct(r.uniq, r.pm), (r.nhMissing === r.pm ? 'Judged from MAPQ ≥ ' + r.opts.uniqMapq + ' because the reads carry no NH tag. ' : 'Judged from the NH tag (number of loci). ') + (u >= 0.8 ? 'Most reads have one best location.' : 'Many reads map to several places; rRNA, repeats or gene families are the usual cause.'));
@@ -1865,7 +2194,7 @@ function countsTable(sep) {
 }
 function bindGenes(el) {
   if ($('#annBtn')) $('#annBtn').onclick = () => fileIn.click();
-  if ($('#rescan3')) $('#rescan3').onclick = () => startScan();
+  if ($('#rescan3')) $('#rescan3').onclick = () => (isStudy() ? queueAll() : startScan());
   if (!$('#gtable')) return;
   $('#smode').onchange = e => { S.strandMode = +e.target.value; renderKpis(); renderPanel(); };
   const G = S.annot.genes, gr = geneRows();
@@ -1911,6 +2240,730 @@ function headerHtml() {
   <details class="card"><summary style="cursor:pointer;padding:10px 0"><b>Raw header text (${fmt(h.text.split('\n').filter(Boolean).length)} lines)</b></summary><div class="toolbar" style="margin:8px 0"><button class="btn sm" data-copy="header">Copy header</button></div><pre>${esc(h.text.length > 400000 ? h.text.slice(0, 400000) + '\n…' : h.text)}</pre></details>`;
 }
 
+// ---------------- study: several samples side by side ----------------
+const STUDY = { key: '', M: null, stats: null };
+const MODE_NAMES = ['Unstranded', 'Forward (sense)', 'Reverse (antisense)'];
+const listNames = a => { const n = a.map(s => s.name); return n.length <= 3 ? n.join(', ') : n.slice(0, 3).join(', ') + ' and ' + (n.length - 3) + ' more'; };
+const doneSamples = () => SMP.filter(s => s.status === 'done' && s.res);
+function groupOrder() { return [...new Set(SMP.map(s => s.group.trim()).filter(Boolean))]; }
+function groupColor(g) { const i = groupOrder().indexOf(String(g).trim()); return i >= 0 && i < 8 ? `var(--s${i + 1})` : 'var(--mute)'; }
+function majorityMode() {
+  const v = doneSamples().filter(s => s.res.annot).map(s => inferStrand(s.res)).filter(x => !x.weak).map(x => x.mode);
+  if (!v.length) return 0;
+  const c = [0, 0, 0]; v.forEach(m => c[m]++);
+  return c.indexOf(Math.max(...c));
+}
+const studyMode = () => S.studyMode ?? majorityMode();
+function modeLen(r) { if (r.lenMax <= 1000) { let b = 0; r.lenHist.forEach((v, i) => { if (v > r.lenHist[b]) b = i; }); return b; } let b = 0; r.lenHist100.forEach((v, i) => { if (v > r.lenHist100[b]) b = i; }); return b * 100; }
+function studyMatrix() {
+  if (!S.annot) return null;
+  const ss = SMP.filter(s => s.include && s.status === 'done' && s.res && s.res.annot);
+  if (!ss.length) return null;
+  const mode = studyMode();
+  const counts = ss.map(s => s.res.annot.counts[mode]), libs = counts.map(c => sum(c));
+  return { ss, mode, counts, libs, nG: S.annot.genes.id.length };
+}
+function eigSym(A) {
+  const n = A.length, a = A.map(r => r.slice()), v = A.map((_, i) => A.map((__, j) => (i === j ? 1 : 0)));
+  for (let sweep = 0; sweep < 100; sweep++) {
+    let off = 0;
+    for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) off += a[p][q] * a[p][q];
+    if (off < 1e-22) break;
+    for (let p = 0; p < n - 1; p++) for (let q = p + 1; q < n; q++) {
+      if (Math.abs(a[p][q]) < 1e-300) continue;
+      const th = (a[q][q] - a[p][p]) / (2 * a[p][q]);
+      const t = (th >= 0 ? 1 : -1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c;
+      for (let k = 0; k < n; k++) { const x = a[k][p], y = a[k][q]; a[k][p] = c * x - s * y; a[k][q] = s * x + c * y; }
+      for (let k = 0; k < n; k++) { const x = a[p][k], y = a[q][k]; a[p][k] = c * x - s * y; a[q][k] = s * x + c * y; }
+      for (let k = 0; k < n; k++) { const x = v[k][p], y = v[k][q]; v[k][p] = c * x - s * y; v[k][q] = s * x + c * y; }
+    }
+  }
+  const idx = a.map((_, i) => i).sort((i, j) => a[j][j] - a[i][i]);
+  return { values: idx.map(i => Math.max(0, a[i][i])), vectors: idx.map(i => v.map(r => r[i])) };
+}
+function hclustOrder(D) {
+  let cl = D.map((_, i) => [i]);
+  const avg = (A, B) => { let s = 0; for (const i of A) for (const j of B) s += D[i][j]; return s / (A.length * B.length); };
+  while (cl.length > 1) {
+    let bi = 0, bj = 1, bd = Infinity;
+    for (let i = 0; i < cl.length; i++) for (let j = i + 1; j < cl.length; j++) { const d = avg(cl[i], cl[j]); if (d < bd) { bd = d; bi = i; bj = j; } }
+    const m = cl[bi].concat(cl[bj]);
+    cl = cl.filter((_, k) => k !== bi && k !== bj); cl.push(m);
+  }
+  return cl[0];
+}
+function studyStats(M) {
+  const ok = M.ss.map((_, i) => M.libs[i] > 0);
+  const ix = ok.map((v, i) => (v ? i : -1)).filter(i => i >= 0);
+  const n = ix.length;
+  if (n < 3) return { n, ix };
+  const cpm = (i, g) => M.counts[i][g] / M.libs[i] * 1e6;
+  const keep = [];
+  for (let g = 0; g < M.nG; g++) { let c = 0; for (const i of ix) if (cpm(i, g) >= 1) c++; if (c >= 2) keep.push(g); }
+  const X = keep.map(g => ix.map(i => Math.log2(cpm(i, g) + 1)));
+  const varr = X.map(r => { const m = sum(r) / n; return r.reduce((s, v) => s + (v - m) * (v - m), 0) / (n - 1); });
+  const top = X.map((_, k) => k).sort((a, b) => varr[b] - varr[a]).slice(0, 500);
+  const Xc = top.map(k => { const r = X[k], m = sum(r) / n; return r.map(v => v - m); });
+  const K = ix.map((_, i) => ix.map((__, j) => { let s = 0; for (const r of Xc) s += r[i] * r[j]; return s; }));
+  const E = eigSym(K), tot = sum(E.values) || 1;
+  const scores = ix.map((_, i) => [0, 1].map(k => E.vectors[k] ? E.vectors[k][i] * Math.sqrt(E.values[k]) : 0));
+  const load = [0, 1].map(k => Xc.map((r, gi) => { let s = 0; for (let i = 0; i < n; i++) s += r[i] * E.vectors[k][i]; return { g: keep[top[gi]], w: E.values[k] > 0 ? s / Math.sqrt(E.values[k]) : 0 }; }));
+  const mean = X.map(r => sum(r) / n);
+  const sd = ix.map((_, i) => Math.sqrt(X.reduce((s, r, k) => s + (r[i] - mean[k]) ** 2, 0)));
+  const cor = ix.map((_, i) => ix.map((__, j) => { if (i === j) return 1; let s = 0; for (let k = 0; k < X.length; k++) s += (X[k][i] - mean[k]) * (X[k][j] - mean[k]); return sd[i] && sd[j] ? s / (sd[i] * sd[j]) : 0; }));
+  // centred correlation across samples uses gene-centred values; also report plain Pearson between samples
+  const pear = ix.map((_, i) => ix.map((__, j) => { const a = X.map(r => r[i]), b = X.map(r => r[j]), ma = sum(a) / a.length, mb = sum(b) / b.length; let s = 0, sa = 0, sb = 0; for (let k = 0; k < a.length; k++) { s += (a[k] - ma) * (b[k] - mb); sa += (a[k] - ma) ** 2; sb += (b[k] - mb) ** 2; } return sa && sb ? s / Math.sqrt(sa * sb) : 0; }));
+  const order = hclustOrder(pear.map(r => r.map(v => 1 - v)));
+  return { n, ix, nKeep: keep.length, nTop: top.length, pca: { scores, var: E.values.slice(0, 2).map(v => v / tot), load }, cor: pear, order };
+}
+function ensureStudy() {
+  const M = studyMatrix();
+  const key = M ? M.mode + '|' + M.ss.map(s => s.fid).join(',') + '|' + S.annot.name : '';
+  if (key !== STUDY.key) { STUDY.key = key; STUDY.M = M; STUDY.stats = M ? studyStats(M) : null; }
+  return STUDY;
+}
+function modelRank(ss, facs) {
+  const cols = [ss.map(() => 1)];
+  for (const k of facs) { const vals = ss.map(s => (s[k] || '').trim()), lev = [...new Set(vals)]; for (const l of lev.slice(1)) cols.push(vals.map(v => (v === l ? 1 : 0))); }
+  const A = ss.map((_, i) => cols.map(c => c[i])), n = A.length, m = cols.length;
+  let rank = 0;
+  for (let c = 0; c < m && rank < n; c++) {
+    let piv = -1, best = 1e-9;
+    for (let r = rank; r < n; r++) if (Math.abs(A[r][c]) > best) { best = Math.abs(A[r][c]); piv = r; }
+    if (piv < 0) continue;
+    [A[rank], A[piv]] = [A[piv], A[rank]];
+    for (let r = 0; r < n; r++) if (r !== rank) { const f = A[r][c] / A[rank][c]; if (f) for (let k = c; k < m; k++) A[r][k] -= f * A[rank][k]; }
+    rank++;
+  }
+  return { rank, cols: m };
+}
+function designInfo(ss) {
+  const groups = [...new Set(ss.map(s => s.group.trim()).filter(Boolean))];
+  const missing = ss.filter(s => !s.group.trim());
+  const notes = [];
+  let factors = [];
+  for (const k of ['batch', 'animal']) {
+    const vals = ss.map(s => (s[k] || '').trim());
+    if (vals.every(v => !v)) continue;
+    if (vals.some(v => !v)) { notes.push(`Some samples have no ${k}, so ${k} was left out of the design.`); continue; }
+    if (new Set(vals).size < 2) continue;
+    factors.push(k);
+  }
+  const ok = f => { const r = modelRank(ss, [...f, 'group']); return r.rank === r.cols; };
+  if (!missing.length && groups.length > 1 && !ok(factors)) {
+    const tries = [['animal'], ['batch'], []].map(keep => factors.filter(f => keep.includes(f)));
+    const fixed = tries.find(t => t.length < factors.length && ok(t)) || [];
+    for (const k of factors.filter(f => !fixed.includes(f))) {
+      const other = k === 'animal' ? 'batch' : 'animal';
+      if (fixed.includes(other) && ok([k])) notes.push(`${k === 'batch' ? 'Batch' : 'Animal'} is already explained by ${other} (for example each animal sits in a single batch), so only ${other} is kept in the design.`);
+      else notes.push(k === 'animal' ? 'Animal is confounded with group here (for instance each animal gives only one region), so it is left out and the comparison is unpaired.' : 'Batch is confounded with group (at least one batch or group sits entirely within the other), so it cannot be corrected for and is left out. Spreading every group across batches avoids this.');
+    }
+    factors = fixed;
+  }
+  const sizes = groups.map(g => ss.filter(s => s.group.trim() === g).length);
+  return { groups, missing, factors, notes, formula: '~ ' + [...factors, 'group'].join(' + '), reduced: factors.length ? '~ ' + factors.join(' + ') : '~ 1', minGroup: sizes.length ? Math.max(2, Math.min(...sizes)) : 2, sizes };
+}
+const csvq = v => { const t = String(v ?? ''); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+function countsCsv(M) {
+  const G = S.annot.genes, lines = ['gene_id,' + M.ss.map(s => csvq(s.name)).join(',')];
+  for (let g = 0; g < M.nG; g++) lines.push(csvq(G.id[g]) + ',' + M.counts.map(c => c[g]).join(','));
+  return lines.join('\n') + '\n';
+}
+function samplesCsv(M) {
+  const cols = ['group', ...['animal', 'batch'].filter(k => M.ss.some(s => s[k].trim()))];
+  return ['sample,' + cols.join(',') + ',file'].concat(M.ss.map(s => [s.name, ...cols.map(k => s[k].trim()), s.file.name].map(csvq).join(','))).join('\n') + '\n';
+}
+function genesCsv() {
+  const G = S.annot.genes, lines = ['gene_id,gene_name,biotype,chrom,start,end,strand,exonic_length'];
+  for (let i = 0; i < G.id.length; i++) lines.push([G.id[i], G.name[i], G.type[i] || '', G.chr[i], G.start[i] + 1, G.end[i], '+-.'[G.strand[i]], G.len[i]].map(csvq).join(','));
+  return lines.join('\n') + '\n';
+}
+function qcData() {
+  const mode = studyMode(), types = S.annot ? S.annot.genes.type : null, hasTypes = types && types.some(Boolean);
+  const rowsQ = doneSamples().map(s => {
+    const r = s.res, f = r.flag, a = r.annot, ga = a && a.ga;
+    const mt = s.hdr.refs.map((x, i) => (normChr(x.name) === 'MT' ? i : -1)).filter(i => i >= 0);
+    const c = a ? a.counts[mode] : null, tot = c ? sum(c) : 0;
+    let rr = null, g10 = null;
+    if (c) { g10 = c.filter(v => v >= 10).length; if (hasTypes) { rr = 0; c.forEach((v, i) => { if (/rRNA/i.test(types[i])) rr += v; }); rr = tot ? rr / tot : null; } }
+    const cls = ga ? ga.exonic + ga.intronic + ga.intergenic : 0;
+    return { s, v: {
+      reads: f.primary, mapped: f.primary ? f.primaryMapped / f.primary : null, uniq: f.primary ? r.uniq / f.primary : null, spliced: r.pm ? r.spliced / r.pm : null,
+      proper: f.paired ? f.proper / f.paired : null, dup: f.dup ? f.primaryDup / f.primary : null, mito: mt.length ? sum(mt.map(i => r.refReads[i])) / Math.max(1, r.pm) : null,
+      assigned: ga ? ga.assigned[mode] / Math.max(1, ga.fragments) : null, counted: c ? tot : null, exonic: cls ? ga.exonic / cls : null, intronic: cls ? ga.intronic / cls : null, intergenic: cls ? ga.intergenic / cls : null,
+      rrna: rr, genes10: g10, readlen: modeLen(r), strand: a ? inferStrand(r).label : '', mappedFq: (() => { const fg = fqFor(s); return fg ? f.primaryMapped / fg.all.reads : null; })() } };
+  });
+  const P = v => (v == null ? '–' : (100 * v).toFixed(1) + '%');
+  const cols = [
+    ['reads', 'Primary reads', fmtC, 1], ['readlen', 'Read length', v => v + ' bp', 1], ['mapped', 'Mapped', P, 1], ['mappedFq', 'Mapped of FASTQ', P, 1], ['uniq', 'Unique', P, 1], ['spliced', 'Spliced', P, 1], ['proper', 'Proper pairs', P, 1],
+    ['dup', 'Duplicates', P, 1], ['mito', 'Mito', P, 1], ['assigned', 'Assigned', P, 1], ['counted', 'Counted', fmtC, 1], ['exonic', 'Exonic', P, 1], ['intronic', 'Intronic', P, 1],
+    ['intergenic', 'Intergenic', P, 1], ['rrna', 'rRNA', P, 1], ['genes10', 'Genes ≥10', fmt, 1], ['strand', 'Library', v => v, 0]
+  ].filter(([k]) => rowsQ.some(x => x.v[k] != null && x.v[k] !== ''));
+  // robust outlier flags
+  const flags = {};
+  if (rowsQ.length >= 4) for (const [k, , , num] of cols) {
+    if (!num) continue;
+    const vals = rowsQ.map(x => x.v[k]).filter(v => v != null);
+    if (vals.length < 4) continue;
+    const med = median(vals), mad = median(vals.map(v => Math.abs(v - med))) * 1.4826;
+    const frac = !['reads', 'counted', 'genes10', 'readlen'].includes(k);
+    rowsQ.forEach(x => { const v = x.v[k], d = v == null ? 0 : Math.abs(v - med); if (v != null && mad > 0 && d / mad > 3.5 && (frac ? d >= Math.max(0.03, 0.25 * Math.abs(med)) : d >= 0.5 * Math.abs(med))) (flags[x.s.fid] ||= new Set()).add(k); });
+  }
+  return { rows: rowsQ, cols, flags, mode };
+}
+function median(a) { const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; }
+function qcCsv() {
+  const Q = qcData();
+  return ['sample,group,included,' + Q.cols.map(c => csvq(c[1])).join(',')].concat(Q.rows.map(x => [x.s.name, x.s.group, x.s.include ? 'yes' : 'no', ...Q.cols.map(([k]) => x.v[k] == null ? '' : typeof x.v[k] === 'number' && x.v[k] < 1 && k !== 'genes10' && k !== 'reads' && k !== 'counted' ? x.v[k].toFixed(4) : x.v[k])].map(csvq).join(','))).join('\n') + '\n';
+}
+function rScript(M) {
+  const D = designInfo(M.ss), today = new Date(), ds = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+  const pe = M.ss.some(s => s.res.flag.paired);
+  const L = [];
+  L.push(`# DESeq2 analysis of ${M.ss.length} samples, written by BAM Explorer on ${ds}.`);
+  L.push(`# counts.csv: ${pe ? 'fragments (read pairs)' : 'reads'} that mapped uniquely and overlap the exons of exactly one gene,`);
+  L.push(`# counted in ${MODE_NAMES[M.mode].toLowerCase()} mode against ${S.annot.name}.`);
+  L.push('# Put counts.csv, samples.csv and genes.csv in the working directory, then run this script.');
+  L.push('# First time only: install.packages("BiocManager"); BiocManager::install("DESeq2")');
+  if (D.missing.length) L.push(`# WARNING: ${D.missing.length} sample(s) have no group. Fill in the Group column in BAM Explorer and export again.`);
+  L.push('', 'library(DESeq2)', '');
+  L.push('counts  <- as.matrix(read.csv("counts.csv", row.names = 1, check.names = FALSE))');
+  L.push('samples <- read.csv("samples.csv", row.names = 1, check.names = FALSE)');
+  L.push('counts  <- counts[, rownames(samples)]');
+  L.push(`samples$group <- factor(samples$group, levels = c(${D.groups.map(g => JSON.stringify(g)).join(', ')}))`);
+  for (const k of D.factors) L.push(`samples$${k} <- factor(samples$${k})`);
+  L.push('');
+  L.push(`dds <- DESeqDataSetFromMatrix(countData = counts, colData = samples, design = ${D.formula})`);
+  L.push(`dds <- dds[rowSums(counts(dds) >= 10) >= ${D.minGroup}, ]   # genes with at least 10 reads in ${D.minGroup} or more samples`);
+  L.push('dds <- DESeq(dds)', '');
+  L.push('genes <- read.csv("genes.csv", row.names = 1, check.names = FALSE)');
+  L.push('annotate <- function(res) {');
+  L.push('  out <- cbind(genes[rownames(res), c("gene_name", "biotype")], as.data.frame(res))');
+  L.push('  out[order(out$padj), ]');
+  L.push('}', '');
+  L.push('# Every pair of groups; a positive log2FoldChange means higher in the second-named group');
+  L.push('pairs <- combn(levels(samples$group), 2)');
+  L.push('for (k in seq_len(ncol(pairs))) {');
+  L.push('  a <- pairs[1, k]; b <- pairs[2, k]');
+  L.push('  res <- results(dds, contrast = c("group", b, a), alpha = 0.05)');
+  L.push('  cat("\\n", b, "vs", a, "\\n"); summary(res)');
+  L.push('  write.csv(annotate(res), paste0("DE_", b, "_vs_", a, ".csv"))');
+  L.push('}');
+  if (D.groups.length > 2) {
+    L.push('', '# Genes that differ between any of the groups (likelihood-ratio test)');
+    L.push(`dds_lrt <- DESeq(dds, test = "LRT", reduced = ${D.reduced})`);
+    L.push('write.csv(annotate(results(dds_lrt)), "DE_any_group_LRT.csv")');
+  }
+  L.push('', '# Sample-level checks: PCA and sample distances on variance-stabilised counts');
+  L.push('vsd <- if (nrow(dds) >= 1000) vst(dds, blind = TRUE) else varianceStabilizingTransformation(dds, blind = TRUE)');
+  L.push(`plotPCA(vsd, intgroup = "group")`);
+  return L.join('\n') + '\n';
+}
+const crcT = (() => { const t = new Int32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c; } return t; })();
+function crc32(b) { let c = -1; for (let i = 0; i < b.length; i++) c = crcT[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0; }
+function makeZip(files) {
+  const enc = new TextEncoder(), parts = [], cen = [];
+  const d = new Date(), dosT = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), dosD = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  let off = 0;
+  for (const f of files) {
+    const data = typeof f.data === 'string' ? enc.encode(f.data) : f.data, nm = enc.encode(f.name), crc = crc32(data);
+    const h = new Uint8Array(30 + nm.length), v = new DataView(h.buffer);
+    v.setUint32(0, 0x04034b50, true); v.setUint16(4, 20, true); v.setUint16(6, 0x0800, true); v.setUint16(8, 0, true); v.setUint16(10, dosT, true); v.setUint16(12, dosD, true);
+    v.setUint32(14, crc, true); v.setUint32(18, data.length, true); v.setUint32(22, data.length, true); v.setUint16(26, nm.length, true); v.setUint16(28, 0, true); h.set(nm, 30);
+    const c = new Uint8Array(46 + nm.length), w = new DataView(c.buffer);
+    w.setUint32(0, 0x02014b50, true); w.setUint16(4, 20, true); w.setUint16(6, 20, true); w.setUint16(8, 0x0800, true); w.setUint16(10, 0, true); w.setUint16(12, dosT, true); w.setUint16(14, dosD, true);
+    w.setUint32(16, crc, true); w.setUint32(20, data.length, true); w.setUint32(24, data.length, true); w.setUint16(28, nm.length, true); w.setUint32(42, off, true); c.set(nm, 46);
+    parts.push(h, data); cen.push(c); off += h.length + data.length;
+  }
+  const cs = sum(cen.map(c => c.length)), e = new Uint8Array(22), v = new DataView(e.buffer);
+  v.setUint32(0, 0x06054b50, true); v.setUint16(8, files.length, true); v.setUint16(10, files.length, true); v.setUint32(12, cs, true); v.setUint32(16, off, true);
+  const out = new Uint8Array(off + cs + 22);
+  let p = 0;
+  for (const x of [...parts, ...cen, e]) { out.set(x, p); p += x.length; }
+  return out;
+}
+function studyStatusHtml() {
+  const n = SMP.length, done = SMP.filter(s => s.status === 'done').length, cur = SMP.find(s => s.status === 'scanning'), queued = SMP.filter(s => s.status === 'queued').length;
+  const out = [`<div class="st-head"><h2>Study: ${n} samples</h2></div><div class="meta"><span>Scanned <b>${done} of ${n}</b></span>${S.annotFile ? `<span>Annotation <b>${esc(S.annotFile.name)}</b></span>` : '<span>No annotation yet</span>'}<span>Total <b>${fmtBytes(sum(SMP.map(s => s.file.size)))}</b></span>${SMP.some(s => s.demo) ? '<span>Simulated demo data</span>' : ''}</div>`];
+  if (cur) {
+    const p = cur.prog || {}, f = p.total ? p.done / p.total : 0, rate = p.ms ? p.done / p.ms * 1000 : 0;
+    const left = sum(SMP.filter(s => s.status === 'queued').map(s => s.file.size)) + (p.total ? p.total - p.done : cur.file.size);
+    const allDone = (done + f) / n;
+    out.push(`<div class="prog"><div class="bar" role="progressbar" aria-valuenow="${Math.round(allDone * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${(100 * allDone).toFixed(1)}%"></i></div><button class="btn sm" id="stopBtn" ${S.stopping ? 'disabled' : ''}>${S.stopping ? 'Stopping…' : 'Stop scanning'}</button>
+      <span class="small mute" style="grid-column:1/-1">Scanning ${esc(cur.name)} (${SMP.indexOf(cur) + 1} of ${n}), ${(100 * f).toFixed(0)}%${rate ? ' · ' + fmtBytes(rate) + '/s · about ' + fmtDur(left / rate * 1000) + ' left for all samples' : ''}</span></div>`);
+  } else if (queued && S.queueStop) out.push(`<div class="callout">Scanning is paused; ${queued} sample${queued > 1 ? 's are' : ' is'} still waiting. <button class="btn sm" id="resumeBtn">Resume</button></div>`);
+  if (!cur) out.push(`<details class="settings"><summary>Scan settings (apply to every sample)</summary><div class="setgrid">
+      <label>Stop after this many records (0 = whole file)<input type="number" id="optMax" min="0" step="1000000" value="${S.opts.maxRecords}"></label>
+      <label>Unique if MAPQ ≥ (only when there is no NH tag)<input type="number" id="optMapq" min="0" max="255" value="${S.opts.uniqMapq}"></label>
+      <label class="chk"><input type="checkbox" id="optDup" ${S.opts.skipDup ? 'checked' : ''}> Leave out reads flagged as duplicates when counting genes</label>
+      <button class="btn sm" id="rescan">Re-scan all samples</button></div></details>`);
+  return out.join('');
+}
+function studyHtml() {
+  const done = doneSamples(), parts = [];
+  const checks = [];
+  const sig = s => s.hdr.refs.map(r => r.name + ':' + r.len).join('|');
+  const bySig = new Map();
+  for (const s of SMP.filter(s => s.hdr)) { const k = sig(s); if (!bySig.has(k)) bySig.set(k, []); bySig.get(k).push(s); }
+  if (bySig.size > 1) { const gs = [...bySig.values()].sort((a, b) => b.length - a.length), odd = gs.slice(1).flat(); checks.push(['crit', `Not every file was aligned to the same reference genome: ${listNames(odd)} ${odd.length === 1 ? 'has' : 'have'} different chromosome names or lengths from the other ${gs[0].length}. Their counts are not comparable; re-align all samples to one genome build from the FASTQ files.`]); }
+  const st = done.filter(s => s.res.annot).map(s => [s, inferStrand(s.res)]).filter(([, x]) => !x.weak);
+  const labs = [...new Set(st.map(([, x]) => x.label))];
+  if (labs.length > 1) checks.push(['warn', 'Library strandedness differs between samples: ' + labs.map(l => l + ' (' + listNames(st.filter(([, x]) => x.label === l).map(([s]) => s)) + ')').join('; ') + '. Libraries from different kits make a strong batch effect. Every sample must be counted in the same strand mode; unstranded is the only mode that suits all of them.']);
+  if (new Set(done.map(s => s.res.flag.paired > 0)).size > 1) checks.push(['warn', 'Some samples are paired-end and some single-end. DESeq2 can use both, but expect this to act as a batch effect.']);
+  const rl = done.map(s => modeLen(s.res));
+  if (rl.length > 1 && Math.max(...rl) > 1.3 * Math.min(...rl)) checks.push(['info', `Read lengths differ (${Math.min(...rl)}–${Math.max(...rl)} bases). Longer reads map more uniquely and span more junctions, which can look like a biological difference.`]);
+  const part = done.filter(s => s.res.partial || s.res.truncated);
+  if (part.length) checks.push(['warn', `${listNames(part)} ${part.length === 1 ? 'was' : 'were'} only partly read, so ${part.length === 1 ? 'it is' : 'they are'} left out of the count matrix. Re-scan, or download the file again if it is incomplete.`]);
+  if (S.opts.maxRecords > 0) checks.push(['warn', `Scan settings stop after ${fmt(S.opts.maxRecords)} records per file, so counts are partial. Set it to 0 and re-scan before exporting.`]);
+  if (!S.annot) checks.push(['info', 'Add a GTF, GFF3 or BED annotation for the same genome build to count reads per gene. Everything except gene counts works without it.', 'annot']);
+  else {
+    const stale = done.filter(s => !s.res.annot);
+    if (stale.length) checks.push(['info', `${stale.length} sample${stale.length > 1 ? 's were' : ' was'} scanned before the annotation was loaded.`, 'rescan']);
+    const nm = done.filter(s => s.res.annot && s.res.annot.matchedRefs === 0);
+    if (nm.length) checks.push(['crit', `${listNames(nm)}: no chromosome names match the annotation. Is the annotation for a different genome build?`]);
+  }
+  parts.push(checks.map(([lv, t, act]) => `<div class="callout ${lv === 'info' ? '' : lv}">${esc(t)}${act === 'rescan' ? ' <button class="btn sm" data-act="rescanAll">Re-scan all samples</button>' : act === 'annot' ? ' <button class="btn sm" data-act="addAnnot">Choose annotation file</button>' : ''}</div>`).join(''));
+  // sample sheet
+  const guessed = SMP.some(s => s.guessed);
+  parts.push(`<div class="card"><h3>Samples</h3><p class="sub">Group is the condition you are comparing, such as the brain region. Fill in Animal when several samples come from the same animal: DESeq2 then compares groups within each animal, which is usually more powerful. Batch is optional (for example the library-prep day).${guessed ? ' <b>Groups were guessed from the file names; check them.</b>' : ''}</p>
+    <div class="scroll"><table class="sheet"><thead><tr><th>Use</th><th>Sample</th><th>Group</th><th>Animal</th><th>Batch</th><th>File</th><th>Status</th><th></th></tr></thead><tbody>
+    ${SMP.map(s => `<tr data-fid="${s.fid}"><td><input type="checkbox" data-f="include" ${s.include ? 'checked' : ''} aria-label="Include ${esc(s.name)} in the count matrix"></td>
+      <td><input type="text" data-f="name" value="${esc(s.name)}" aria-label="Sample name"></td>
+      <td><div class="gin"><span class="gchip" style="background:${groupColor(s.group)}"></span><input type="text" data-f="group" value="${esc(s.group)}" list="grpList" placeholder="e.g. hippocampus" aria-label="Group"></div></td>
+      <td><input type="text" data-f="animal" value="${esc(s.animal)}" placeholder="optional" aria-label="Animal"></td>
+      <td><input type="text" data-f="batch" value="${esc(s.batch)}" placeholder="optional" aria-label="Batch"></td>
+      <td class="small"><span class="mono">${esc(s.file.name)}</span><br><span class="mute">${fmtBytes(s.file.size)}${s.bai ? ' · indexed' : ''}</span></td>
+      <td class="small" id="st-${s.fid}">${esc(statusText(s))}</td>
+      <td class="nowrap"><button class="btn sm" data-act="view">View</button> <button class="btn sm" data-act="rm" ${s.status === 'scanning' ? 'disabled' : ''}>Remove</button></td></tr>`).join('')}
+    </tbody></table><datalist id="grpList">${groupOrder().map(g => `<option value="${esc(g)}">`).join('')}</datalist></div>
+    <div class="toolbar" style="margin-top:8px"><button class="btn sm" data-act="add">Add BAM files</button></div></div>`);
+  if (!done.length) { parts.push(`<p class="mute">Quality comparisons appear as samples finish scanning.</p>`); return parts.join(''); }
+  // QC comparison
+  const Q = qcData();
+  parts.push(`<div class="card"><h3>Quality side by side</h3><p class="sub">One row per scanned sample. Percentages of mapped and unique are of primary reads; gene-level columns use ${MODE_NAMES[Q.mode].toLowerCase()} counting. ${Object.keys(Q.flags).length ? 'Highlighted cells stand well apart from the other samples (more than 3.5 robust standard deviations from the median, and a sizeable difference).' : ''} Click a row for that sample's full report.</p>
+    <div class="scroll"><table class="qc"><thead><tr><th>Sample</th>${Q.cols.map(c => `<th class="${c[3] ? 'n' : ''}">${esc(c[1])}</th>`).join('')}</tr></thead><tbody>
+    ${Q.rows.map(x => `<tr class="click" data-view="${x.s.fid}" tabindex="0"><td class="nowrap"><span class="gchip" style="background:${groupColor(x.s.group)}"></span>${esc(x.s.name)}${x.s.include ? '' : ' <span class="mute small">(not used)</span>'}</td>${Q.cols.map(([k, , f, num]) => { const fl = Q.flags[x.s.fid] && Q.flags[x.s.fid].has(k); return `<td class="${num ? 'n' : ''}${fl ? ' out' : ''}" ${fl ? 'title="Far from the other samples"' : ''}>${esc(x.v[k] == null ? '–' : f(x.v[k]))}</td>`; }).join('')}</tr>`).join('')}
+    </tbody></table></div></div>`);
+  // composition
+  const withA = done.filter(s => s.res.annot);
+  if (withA.length) {
+    const mode = Q.mode;
+    const segs = s => { const g = s.res.annot.ga; return [['Assigned', g.assigned[mode], 'var(--s1)'], ['No feature', g.noFeature[mode], 'var(--s4)'], ['Ambiguous', g.ambiguous[mode], 'var(--s3)'], ['Multi-mapping', g.multi, 'var(--s7)'], ['Unmapped', g.unmapped, 'var(--s8)']].concat(S.opts.skipDup ? [['Duplicate', g.dup, 'var(--s5)']] : []); };
+    const maxF = Math.max(...withA.map(s => s.res.annot.ga.fragments));
+    parts.push(`<div class="card"><h3>Library size and where ${withA.some(s => s.res.flag.paired) ? 'fragments' : 'reads'} went</h3><p class="sub">Bar length is each sample's total; the blue part is what reaches the count matrix. DESeq2 corrects for library size, but a sample with far fewer assigned reads has noisier counts.</p>
+      <div class="rows">${withA.map(s => { const sg = segs(s), tot = s.res.annot.ga.fragments; return `<div class="brow click" data-view="${s.fid}" tabindex="0" role="button"><span class="nm">${esc(s.name)}</span><span class="tr"><span class="segrow" style="width:${(100 * tot / maxF).toFixed(2)}%">${sg.filter(x => x[1] > 0).map(([nm, v, c]) => `<i style="flex:${v} 1 0;background:${c}" data-tip="${esc(s.name + ' · ' + nm + ': ' + fmt(v) + ' (' + pct(v, tot) + ')')}"></i>`).join('')}</span></span><span class="vl">${fmtC(s.res.annot.ga.assigned[mode])}<span>${pct(s.res.annot.ga.assigned[mode], tot, 0)}</span></span></div>`; }).join('')}</div>
+      <div class="legend" style="margin-top:8px">${segs(withA[0]).map(([nm, , c]) => `<span><i style="background:${c}"></i>${esc(nm)}</span>`).join('')}</div></div>`);
+  }
+  const ST = ensureStudy(), M = ST.M, stt = ST.stats;
+  if (!M) { if (S.annot && withA.length) parts.push('<p class="mute">Tick Use for at least one fully scanned sample to build the count matrix.</p>'); return parts.join(''); }
+  const D = designInfo(M.ss);
+  const legend = `<div class="legend">${groupOrder().filter(g => M.ss.some(s => s.group.trim() === g)).map(g => `<span><i style="background:${groupColor(g)};border-radius:50%"></i>${esc(g)}</span>`).join('')}${M.ss.some(s => !s.group.trim()) ? '<span><i style="background:var(--mute);border-radius:50%"></i>No group</span>' : ''}</div>`;
+  if (stt && stt.pca) {
+    const v = stt.pca.var, L = stt.pca.load;
+    const G = S.annot.genes;
+    const topL = (k, sgn) => [...L[k]].sort((a, b) => sgn * (b.w - a.w)).slice(0, 6).filter(x => sgn * x.w > 0);
+    const gl = (k) => `<div><h4>PC${k + 1}</h4><p class="small mute" style="margin:2px 0 6px">Higher on the ${k ? 'top' : 'right'}: ${topL(k, 1).map(x => `<button class="linkish" data-gene="${esc(G.name[x.g])}">${esc(G.name[x.g])}</button>`).join(', ') || '–'}</p><p class="small mute" style="margin:0">Higher on the ${k ? 'bottom' : 'left'}: ${topL(k, -1).map(x => `<button class="linkish" data-gene="${esc(G.name[x.g])}">${esc(G.name[x.g])}</button>`).join(', ') || '–'}</p></div>`;
+    parts.push(`<div class="grid2">
+      ${fig(`Principal components: PC1 ${(100 * v[0]).toFixed(0)}%, PC2 ${(100 * (v[1] || 0)).toFixed(0)}% of variance`, `log2(CPM + 1) of the ${fmt(stt.nTop)} most variable of ${fmt(stt.nKeep)} expressed genes. Samples from the same group should cluster; one that sits with another group may be mislabelled or mis-dissected.`, { draw: drawPCA }, 'tall')}
+      ${fig('Sample-to-sample correlation', `Pearson correlation of log2(CPM + 1), samples ordered by clustering. Replicates of one group usually correlate most strongly.`, { draw: drawCorr }, 'tall')}
+    </div>${legend}
+    <div class="card"><h3>Genes that drive the separation</h3><p class="sub">Largest contributions to each component. Click a gene to add it to the check below.</p><div class="grid2">${gl(0)}${gl(1)}</div></div>`);
+  } else parts.push(`<p class="mute">The PCA and correlation plots need at least 3 included samples with counts.</p>`);
+  parts.push(`<div class="card"><h3>Check genes across samples</h3><p class="sub">Type gene names or IDs, separated by commas or spaces, to compare them in every sample: for example region markers to confirm dissections. Values are counts per million assigned ${M.ss.some(s => s.res.flag.paired) ? 'fragments' : 'reads'} (CPM).</p>
+    <div class="toolbar"><input type="text" id="mkIn" value="${esc(S.markers)}" placeholder="e.g. Ppp1r1b, Pcp2, Prox1, Gfap, Mbp" style="flex:1 1 16em" aria-label="Genes to check"><button class="btn sm" id="mkGo">Show</button></div><div id="mkOut" style="margin-top:10px"></div></div>`);
+  // exports
+  const mc = [0, 1, 2].map(m => doneSamples().filter(s => s.res.annot && !inferStrand(s.res).weak && inferStrand(s.res).mode === m).length);
+  COPY.rscript = () => rScript(STUDY.M);
+  COPY.samples = () => samplesCsv(STUDY.M);
+  COPY.countsCsv2 = () => countsCsv(STUDY.M);
+  COPY.genesCsv = () => genesCsv();
+  COPY.qcCsv = () => qcCsv();
+  parts.push(`<div class="card"><h3>Export for DESeq2</h3><p class="sub"><code>counts.csv</code> holds raw counts, genes by samples, for the ${M.ss.length} samples ticked under Use; <code>samples.csv</code> is the matching sample sheet; <code>genes.csv</code> has names, biotypes and lengths. DESeq2 needs these raw counts, not CPM or TPM.</p>
+    <div class="toolbar"><label class="small">Strand mode for the counts <select id="stMode">${MODE_NAMES.map((nm, i) => `<option value="${i}" ${i === M.mode ? 'selected' : ''}>${nm}${mc[i] ? ' (inferred for ' + mc[i] + ' sample' + (mc[i] > 1 ? 's' : '') + ')' : ''}</option>`).join('')}</select></label></div>
+    ${D.missing.length ? `<div class="callout warn">${D.missing.length} included sample${D.missing.length > 1 ? 's have' : ' has'} no group. Fill in Group above before running DESeq2.</div>` : ''}
+    ${D.groups.length === 1 ? '<div class="callout warn">All included samples are in one group, so there is nothing to compare yet.</div>' : ''}
+    ${D.sizes.some(n => n < 3) && D.groups.length > 1 ? '<div class="callout warn">At least one group has fewer than 3 samples. DESeq2 will run, but with so few replicates it has little power and its error estimates are unreliable.</div>' : ''}
+    ${D.notes.map(t => `<div class="callout">${esc(t)}</div>`).join('')}
+    <div class="toolbar"><button class="btn primary" id="zipBtn">Download all as .zip</button><button class="btn sm" data-save="counts.csv|countsCsv2">counts.csv</button><button class="btn sm" data-save="samples.csv|samples">samples.csv</button><button class="btn sm" data-save="genes.csv|genesCsv">genes.csv</button><button class="btn sm" data-save="qc_summary.csv|qcCsv">qc_summary.csv</button></div>
+    <h4 style="margin-top:14px">R script</h4><p class="sub">Design <code>${esc(D.formula)}</code>, ${D.groups.length} group${D.groups.length === 1 ? '' : 's'} (${D.sizes.join(', ')} samples). It writes one table of results per pair of groups${D.groups.length > 2 ? ' plus a test for any difference between groups' : ''}. Included in the .zip as run_deseq2.R.</p>
+    <div class="toolbar"><button class="btn sm" data-copy="rscript">Copy script</button></div><pre class="rcode">${esc(rScript(M))}</pre></div>`);
+  return parts.join('');
+}
+function renderMarkers() {
+  const out = $('#mkOut');
+  if (!out) return;
+  const M = STUDY.M;
+  const qs = S.markers.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
+  if (!M || !qs.length) { out.innerHTML = ''; return; }
+  const G = S.annot.genes, found = [], miss = [];
+  for (const q of qs) { const g = S.geneIndex.get(q.toLowerCase()); if (g === undefined) miss.push(q); else if (!found.includes(g)) found.push(g); }
+  const ord = M.ss.map((s, i) => i).sort((a, b) => { const ga = groupOrder().indexOf(M.ss[a].group.trim()), gb = groupOrder().indexOf(M.ss[b].group.trim()); return (ga < 0 ? 99 : ga) - (gb < 0 ? 99 : gb) || M.ss[a].name.localeCompare(M.ss[b].name); });
+  const cpm = (i, g) => (M.libs[i] ? M.counts[i][g] / M.libs[i] * 1e6 : 0);
+  out.innerHTML = (found.length ? `<div class="scroll"><table class="mk"><thead><tr><th>Gene</th>${ord.map(i => `<th class="n"><span class="gchip" style="background:${groupColor(M.ss[i].group)}"></span>${esc(M.ss[i].name)}</th>`).join('')}</tr></thead><tbody>
+    ${found.map(g => { const vals = ord.map(i => cpm(i, g)), mx = Math.max(...vals) || 1; return `<tr><td><b>${esc(G.name[g])}</b><br><span class="mute small">${esc(G.id[g])}</span></td>${vals.map(v => `<td class="n" style="background:color-mix(in srgb, var(--s1) ${Math.round(6 + 60 * v / mx)}%, transparent)">${v >= 100 ? fmt(v) : v.toFixed(1)}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div>` : '') +
+    (miss.length ? `<p class="small mute">Not in the annotation: ${esc(miss.join(', '))}. Gene names are case-insensitive here but must match the GTF (rat names look like Ppp1r1b).</p>` : '');
+}
+function bindStudy(el) {
+  $$('tr[data-fid] input', el).forEach(inp => {
+    inp.onchange = () => {
+      const smp = SMP.find(s => s.fid === +inp.closest('tr').dataset.fid), f = inp.dataset.f;
+      if (!smp) return;
+      if (f === 'include') smp.include = inp.checked;
+      else if (f === 'name') { const v = inp.value.trim(); if (v && !SMP.some(s => s !== smp && s.name === v)) smp.name = v; else { inp.value = smp.name; toast(v ? 'Sample names must be unique' : 'A sample needs a name'); return; } }
+      else { smp[f] = inp.value.trim(); if (f === 'group') SMP.forEach(s => { s.guessed = false; }); }
+      STUDY.key = '';
+      const y = scrollY; renderPanel(); scrollTo(0, y);
+    };
+  });
+  $$('tr[data-fid] [data-act]', el).forEach(b => b.onclick = () => { const smp = SMP.find(s => s.fid === +b.closest('tr').dataset.fid); if (b.dataset.act === 'view') { selectSample(smp); S.tab = 'overview'; renderAll(); } else if (b.dataset.act === 'rm') removeSample(smp); });
+  $$('[data-view]', el).forEach(r => { const go = () => { selectSample(SMP.find(s => s.fid === +r.dataset.view)); S.tab = 'overview'; renderAll(); window.scrollTo({ top: 0 }); }; r.onclick = go; r.onkeydown = e => { if (e.key === 'Enter') go(); }; });
+  $$('[data-act=add]', el).forEach(b => b.onclick = () => fileIn.click());
+  $$('[data-act=addAnnot]', el).forEach(b => b.onclick = () => fileIn.click());
+  $$('[data-act=rescanAll]', el).forEach(b => b.onclick = () => queueAll());
+  if ($('#stMode')) $('#stMode').onchange = e => { S.studyMode = +e.target.value; STUDY.key = ''; renderKpis(); const y = scrollY; renderPanel(); scrollTo(0, y); };
+  if ($('#mkGo')) { const go = () => { S.markers = $('#mkIn').value; renderMarkers(); }; $('#mkGo').onclick = go; $('#mkIn').onkeydown = e => { if (e.key === 'Enter') go(); }; }
+  $$('[data-gene]', el).forEach(b => b.onclick = () => { const cur = S.markers.split(/[\s,;]+/).filter(Boolean); if (!cur.map(x => x.toLowerCase()).includes(b.dataset.gene.toLowerCase())) cur.push(b.dataset.gene); S.markers = cur.join(', '); $('#mkIn').value = S.markers; renderMarkers(); });
+  if ($('#zipBtn')) $('#zipBtn').onclick = () => {
+    const M = STUDY.M;
+    const z = makeZip([{ name: 'counts.csv', data: countsCsv(M) }, { name: 'samples.csv', data: samplesCsv(M) }, { name: 'genes.csv', data: genesCsv() }, { name: 'qc_summary.csv', data: qcCsv() }, { name: 'run_deseq2.R', data: rScript(M) }]);
+    saveFile('deseq2_inputs.zip', z, 'application/zip');
+  };
+  renderMarkers();
+}
+function drawPCA(el) {
+  const st = STUDY.stats, M = STUDY.M;
+  if (!st || !st.pca || !M) return;
+  const W = el.clientWidth, H = el.clientHeight;
+  if (!W) return;
+  const P = st.pca.scores, smp = st.ix.map(i => M.ss[i]);
+  const xs = P.map(p => p[0]), ys = P.map(p => p[1]);
+  const rng = a => { let lo = Math.min(...a), hi = Math.max(...a); if (hi - lo < 1e-9) { lo -= 1; hi += 1; } const pad = (hi - lo) * 0.14; return [lo - pad, hi + pad]; };
+  const [x0, x1] = rng(xs), [y0, y1] = rng(ys);
+  const m = { l: 46, r: 14, t: 14, b: 40 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
+  if (pw < 40 || ph < 40) return;
+  const X = v => m.l + (v - x0) / (x1 - x0) * pw, Y = v => m.t + ph - (v - y0) / (y1 - y0) * ph;
+  let s = '';
+  const tk = (lo, hi) => { const st2 = niceStep(hi - lo, 4), o = []; for (let v = Math.ceil(lo / st2) * st2; v <= hi; v += st2) o.push(+v.toFixed(10)); return o; };
+  for (const v of tk(x0, x1)) s += `<line class="gl" x1="${X(v)}" x2="${X(v)}" y1="${m.t}" y2="${m.t + ph}" style="stroke:var(--line)"/><text x="${X(v)}" y="${H - m.b + 16}" text-anchor="middle">${esc(fmtNum(v))}</text>`;
+  for (const v of tk(y0, y1)) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" style="stroke:var(--line)"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${esc(fmtNum(v))}</text>`;
+  s += `<text x="${m.l + pw / 2}" y="${H - 6}" text-anchor="middle">PC1 (${(100 * st.pca.var[0]).toFixed(1)}%)</text><text x="${m.l + 4}" y="${m.t + 12}">PC2 (${(100 * (st.pca.var[1] || 0)).toFixed(1)}%)</text>`;
+  const labels = [];
+  const pts = P.map((p, i) => ({ x: X(p[0]), y: Y(p[1]), s: smp[i] }));
+  for (const p of pts) s += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="7" style="fill:${groupColor(p.s.group)};stroke:var(--bg);stroke-width:2"/>`;
+  if (pts.length <= 24) for (const p of pts) {
+    const t = p.s.name, w = t.length * 6.6 + 4, right = p.x + 12 + w < W - m.r;
+    const box = { a: right ? p.x + 11 : p.x - 11 - w, b: right ? p.x + 11 + w : p.x - 11, t: p.y - 8, u: p.y + 8 };
+    if (labels.some(l => !(box.b < l.a || box.a > l.b || box.u < l.t || box.t > l.u)) || pts.some(q => q !== p && q.x > box.a - 6 && q.x < box.b + 6 && Math.abs(q.y - p.y) < 10)) continue;
+    labels.push(box);
+    s += `<text x="${right ? p.x + 11 : p.x - 11}" y="${p.y + 4}" text-anchor="${right ? 'start' : 'end'}" style="fill:var(--ink)">${esc(t)}</text>`;
+  }
+  el.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="PCA of samples">${s}</svg>`;
+  const svg = el.firstChild;
+  svg.onmousemove = e => { const b = svg.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; let best = null, bd = 400; for (const p of pts) { const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd) { bd = d; best = p; } } if (!best) { hideTip(); return; } showTip(e, `<b>${esc(best.s.name)}</b><br>Group: ${esc(best.s.group || '–')}${best.s.animal ? '<br>Animal: ' + esc(best.s.animal) : ''}${best.s.batch ? '<br>Batch: ' + esc(best.s.batch) : ''}`); };
+  svg.onmouseleave = hideTip;
+}
+function fmtNum(v) { const a = Math.abs(v); return a >= 100 ? fmt(v) : a >= 10 ? v.toFixed(0) : a >= 1 ? v.toFixed(1).replace(/\.0$/, '') : v.toFixed(2).replace(/0+$/, '').replace(/\.$/, ''); }
+function drawCorr(el) {
+  const st = STUDY.stats, M = STUDY.M;
+  if (!st || !st.cor || !M) return;
+  const W = el.clientWidth, H = el.clientHeight;
+  if (!W) return;
+  const ord = st.order, n = ord.length, smp = st.ix.map(i => M.ss[i]);
+  const lw = Math.min(170, Math.max(...smp.map(s => s.name.length)) * 7 + 34);
+  if (W - lw < 60) return;
+  const cs = Math.max(6, Math.min((W - lw - 8) / n, (H - 24) / n, 52));
+  let rmin = 1;
+  for (const r of st.cor) for (const v of r) if (v < rmin) rmin = v;
+  rmin = Math.min(rmin, 0.999);
+  let s = '';
+  ord.forEach((i, a) => {
+    const y = 20 + a * cs;
+    s += `<rect x="4" y="${y + cs / 2 - 5}" width="10" height="10" rx="5" style="fill:${groupColor(smp[i].group)}"/><text x="20" y="${y + cs / 2 + 4}" style="fill:var(--ink)">${esc((a + 1) + '  ' + smp[i].name)}</text>`;
+    s += `<text x="${lw + a * cs + cs / 2}" y="14" text-anchor="middle">${a + 1}</text>`;
+    ord.forEach((j, b) => {
+      const v = st.cor[i][j], p = Math.round(6 + 90 * (v - rmin) / (1 - rmin));
+      s += `<rect data-i="${i}" data-j="${j}" x="${lw + b * cs}" y="${y}" width="${cs - 1}" height="${cs - 1}" style="fill:color-mix(in srgb, var(--s1) ${p}%, var(--bg))"/>`;
+      if (cs >= 34) s += `<text x="${lw + b * cs + cs / 2}" y="${y + cs / 2 + 4}" text-anchor="middle" style="fill:${p > 55 ? '#fff' : 'var(--ink)'};font-size:11px;pointer-events:none">${v.toFixed(2)}</text>`;
+    });
+  });
+  s += `<text x="${lw}" y="${20 + n * cs + 14}" style="font-size:11px">Faintest = r ${rmin.toFixed(3)}, strongest blue = 1</text>`;
+  el.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="Sample correlation heatmap">${s}</svg>`;
+  const svg = el.firstChild;
+  svg.onmousemove = e => { const t = e.target; if (t.dataset && t.dataset.i != null) { const i = +t.dataset.i, j = +t.dataset.j; showTip(e, `<b>${esc(smp[i].name)}</b> vs <b>${esc(smp[j].name)}</b><br>r = ${st.cor[i][j].toFixed(4)}`); } else hideTip(); };
+  svg.onmouseleave = hideTip;
+}
+
+// ---------------- raw reads (FASTQ) ----------------
+const FQ = [];
+let fqPool = null;
+function getPool() {
+  if (fqPool) return fqPool;
+  fqPool = [];
+  if (engineMode === 'worker' && workerUrl) {
+    const n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
+    for (let i = 0; i < n; i++) { try { const w = new Worker(workerUrl); w.onmessage = e => onMsg(e.data); fqPool.push(w); } catch (_) { break; } }
+  }
+  return fqPool;
+}
+function fqParse(name) {
+  let base = name.replace(/\.(fastq|fq)(\.gz)?$/i, ''), read = 0, lane = '', m;
+  if ((m = base.match(/^(.*?)(?:_S\d+)?(?:_L(\d{3}))?_R([12])(?:_\d{3})?$/))) { base = m[1]; lane = m[2] || ''; read = +m[3]; }
+  else if ((m = base.match(/^(.*?)[._-]R?([12])$/i))) { base = m[1]; read = +m[2]; }
+  return { sample: base || name, read, lane };
+}
+const keyOf = n => String(n).toLowerCase().replace(/[^a-z0-9]/g, '');
+function bamStem(n) { const base = n.replace(/\.bam$/i, ''); let s = base, p; do { p = s; s = s.replace(/[._-]?Aligned(\.sortedByCoord)?(\.out)?$/i, '').replace(/[._-](sortedByCoord|sorted|dedup|markdup|rmdup|filtered|primary|unique)$/i, ''); } while (s !== p && s); return s || base; }
+const fqFor = smp => fqGroups().find(g => g.bam === smp && g.status === 'done' && g.all && !g.all.partial && !g.all.truncated);
+function fqMerge(rs) {
+  rs = rs.filter(Boolean);
+  if (!rs.length) return null;
+  if (rs.length === 1) return rs[0];
+  const o = { ...rs[0] };
+  for (const k of ['lenHist', 'lenHist100', 'qh', 'comp', 'meanQ', 'gcHist', 'adReads']) { o[k] = rs[0][k].slice(); for (const r of rs.slice(1)) for (let i = 0; i < o[k].length; i++) o[k][i] += r[k][i]; }
+  o.adPos = rs[0].adPos.map((a, j) => a.map((v, i) => sum(rs.map(r => r.adPos[j][i]))));
+  for (const k of ['reads', 'bases', 'anyAd', 'size']) o[k] = sum(rs.map(r => r[k]));
+  o.lenMin = Math.min(...rs.map(r => r.lenMin)); o.lenMax = Math.max(...rs.map(r => r.lenMax));
+  o.partial = rs.some(r => r.partial); o.truncated = rs.some(r => r.truncated);
+  o.lanes = [...new Set(rs.flatMap(r => r.lanes))];
+  o.offsets = [...new Set(rs.map(r => r.offset))];
+  return o;
+}
+function fqGroups() {
+  const G = new Map();
+  for (const f of FQ) { if (!G.has(f.sample)) G.set(f.sample, { name: f.sample, files: [] }); G.get(f.sample).files.push(f); }
+  return [...G.values()].map(g => {
+    const r1 = g.files.filter(f => f.read === 1), r2 = g.files.filter(f => f.read === 2), se = g.files.filter(f => f.read === 0);
+    const st = g.files.map(f => f.status);
+    const status = st.includes('failed') ? 'failed' : st.every(x => x === 'done') ? 'done' : st.includes('scanning') ? 'scanning' : 'queued';
+    const bam = SMP.find(s => keyOf(s.name) === keyOf(g.name)) || SMP.find(s => keyOf(bamStem(s.file.name)) === keyOf(g.name));
+    return { ...g, r1, r2, se, paired: r1.length > 0 && r2.length > 0, status, bam,
+      res1: fqMerge(r1.map(f => f.res)), res2: fqMerge(r2.map(f => f.res)), resSE: fqMerge(se.map(f => f.res)), all: fqMerge(g.files.map(f => f.res)) };
+  });
+}
+function fqMetrics(r) {
+  if (!r) return null;
+  let tot = 0, q30 = 0, qs = 0;
+  for (let i = 0; i < r.P; i++) for (let q = 0; q < r.QB; q++) { const v = r.qh[i * r.QB + q]; if (!v) continue; const qq = q - r.shift; tot += v; qs += v * qq; if (qq >= 30) q30 += v; }
+  let gcs = 0, gn = 0;
+  r.gcHist.forEach((v, i) => { gcs += v * i; gn += v; });
+  let nb = 0, ab = 0;
+  for (let i = 0; i < r.P; i++) { nb += r.comp[i * 5 + 4]; for (let b = 0; b < 5; b++) ab += r.comp[i * 5 + b]; }
+  const ai = n => r.adapters.indexOf(n);
+  return { reads: r.reads, bases: r.bases, meanLen: r.reads ? r.bases / r.reads : 0, q30: tot ? q30 / tot : null, meanQ: tot ? qs / tot : null, gc: gn ? gcs / gn / 100 : null,
+    adapter: r.reads ? r.anyAd / r.reads : 0, polyG: r.reads ? r.adReads[ai('Poly-G')] / r.reads : 0, polyA: r.reads ? r.adReads[ai('Poly-A')] / r.reads : 0,
+    dup: r.dup && r.dup.sampled ? 1 - r.dup.distinct / r.dup.sampled : null, nFrac: ab ? nb / ab : 0 };
+}
+function posQuant(r, read) {
+  const n = Math.min(r.P, r.lenMax), mean = [], p10 = [], med = [], p90 = [];
+  for (let i = 0; i < n; i++) {
+    let t = 0, s = 0;
+    for (let q = 0; q < r.QB; q++) { const v = r.qh[i * r.QB + q]; t += v; s += v * (q - r.shift); }
+    if (!t) { mean.push(null); p10.push(null); med.push(null); p90.push(null); continue; }
+    mean.push(s / t);
+    const at = f => { let c = 0; for (let q = 0; q < r.QB; q++) { c += r.qh[i * r.QB + q]; if (c >= f * t) return q - r.shift; } return 0; };
+    p10.push(at(0.1)); med.push(at(0.5)); p90.push(at(0.9));
+  }
+  return { mean, p10, med, p90 };
+}
+function fqStatusText(g) {
+  if (g.status === 'scanning') { const f = g.files.find(x => x.status === 'scanning'); return f && f.prog && f.prog.total ? 'Scanning ' + Math.round(100 * sum(g.files.map(x => x.status === 'done' ? x.file.size : x.prog ? x.prog.done : 0)) / sum(g.files.map(x => x.file.size))) + '%' : 'Scanning'; }
+  if (g.status === 'done') return g.all && g.all.truncated ? 'Incomplete file' : g.all && g.all.partial ? 'Partial' : 'Done';
+  return { queued: 'Waiting', failed: 'Failed' }[g.status] || g.status;
+}
+async function runFqQueue() {
+  if (S.fqRunning) return;
+  S.fqRunning = true; S.fqStop = false;
+  const pool = getPool();
+  const lanes = pool.length ? pool : [null];
+  await Promise.all(lanes.map(async w => {
+    let item;
+    while (!S.fqStop && (item = FQ.find(x => x.status === 'queued'))) {
+      if (!w) while (S.queueRunning) await new Promise(r => setTimeout(r, 200));
+      item.status = 'scanning'; item.prog = null; item.res = null;
+      renderFqLive();
+      const pr = new Promise((res, rej) => waits.push({ expect: 'fqResult', id: item.fid, ctx: 'fastq', res, rej }));
+      const msg = { type: 'fastq', id: item.fid, fid: item.fid, file: item.file, opts: { maxReads: S.opts.fqMax } };
+      if (w) w.postMessage(msg); else worker.postMessage(msg);
+      try { item.res = await pr; item.status = 'done'; }
+      catch (e) { item.status = 'failed'; item.err = e.message; addMsg(item.file.name + ': ' + e.message, 'err'); }
+      if (!FQ.includes(item)) continue;
+      renderFqLive(true);
+    }
+  }));
+  S.fqRunning = false; S.fqStop = false;
+  renderAll();
+}
+let fqLiveT = 0;
+function renderFqLive(full) {
+  if (S.tab === 'fastq') { renderStatus(); if (full) { clearTimeout(fqLiveT); fqLiveT = setTimeout(() => { const y = scrollY; renderPanel(); scrollTo(0, y); }, 120); } else fqGroups().forEach(g => { const c = $('#fqst-' + keyOf(g.name)); if (c) c.textContent = fqStatusText(g); }); }
+  else if (S.tab === 'study' && full) { const y = scrollY; renderPanel(); scrollTo(0, y); }
+  renderChips(); renderTabs();
+}
+function fqStatusHtml() {
+  const gs = fqGroups(), nf = FQ.length, done = FQ.filter(f => f.status === 'done').length, act = FQ.filter(f => f.status === 'scanning'), queued = FQ.filter(f => f.status === 'queued').length;
+  const out = [`<div class="st-head"><h2>Raw reads: ${gs.length} sample${gs.length === 1 ? '' : 's'}</h2></div><div class="meta"><span>Files scanned <b>${done} of ${nf}</b></span><span>Total <b>${fmtBytes(sum(FQ.map(f => f.file.size)))}</b></span>${getPool().length > 1 ? `<span>Reading <b>${getPool().length}</b> files at a time</span>` : ''}${FQ.some(f => f.demo) ? '<span>Simulated demo data</span>' : ''}</div>`];
+  if (act.length) {
+    const bytesDone = sum(FQ.map(f => f.status === 'done' ? f.file.size : f.status === 'scanning' && f.prog ? f.prog.done : 0)), tot = sum(FQ.map(f => f.file.size));
+    const rate = sum(act.map(f => (f.prog && f.prog.ms ? f.prog.done / f.prog.ms * 1000 : 0)));
+    out.push(`<div class="prog"><div class="bar" role="progressbar" aria-valuenow="${Math.round(100 * bytesDone / tot)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${(100 * bytesDone / tot).toFixed(1)}%"></i></div><button class="btn sm" id="fqStop" ${S.fqStop ? 'disabled' : ''}>${S.fqStop ? 'Stopping…' : 'Stop'}</button>
+      <span class="small mute" style="grid-column:1/-1">Reading ${act.map(f => esc(f.file.name)).join(', ')}${rate ? ' · ' + fmtBytes(rate) + '/s · about ' + fmtDur((tot - bytesDone) / rate * 1000) + ' left' : ''}</span></div>`);
+  } else if (queued) out.push(`<div class="callout">Paused with ${queued} file${queued > 1 ? 's' : ''} still waiting. <button class="btn sm" id="fqResume">Resume</button></div>`);
+  if (!act.length) out.push(`<details class="settings"><summary>Scan settings</summary><div class="setgrid">
+    <label>Reads to examine per file (0 = all; read counts need all)<input type="number" id="optFqMax" min="0" step="1000000" value="${S.opts.fqMax || 0}"></label>
+    <button class="btn sm" id="fqRescan">Re-scan FASTQ files</button></div></details>`);
+  return out.join('');
+}
+function fqColor(g, i) { if (g.bam && g.bam.group.trim()) return groupColor(g.bam.group); return i < 8 ? `var(--s${i + 1})` : 'var(--mute)'; }
+function fastqHtml() {
+  const gs = fqGroups(), done = gs.filter(g => g.status === 'done' && g.all);
+  const parts = [], checks = [];
+  for (const g of gs) {
+    if (g.r1.length && g.r2.length && g.status === 'done' && g.res1 && g.res2 && !g.all.partial && g.res1.reads !== g.res2.reads) checks.push(['crit', `${g.name}: read 1 has ${fmt(g.res1.reads)} reads but read 2 has ${fmt(g.res2.reads)}. Paired files must match; one is probably truncated or they are not mates.`]);
+    if (g.paired && g.res1 && g.res2) { const nm = h => h.split(/\s/)[0].replace(/\/[12]$/, ''); if (nm(g.res1.firstHeader) !== nm(g.res2.firstHeader)) checks.push(['warn', `${g.name}: the first reads of R1 and R2 have different names, so the files may not be mates.`]); }
+    if ((g.r1.length && !g.r2.length || !g.r1.length && g.r2.length) && gs.some(x => x.paired)) checks.push(['warn', `${g.name}: only one read of the pair was found (${g.r1.length ? 'R1' : 'R2'}). Add the other file, or check the file names (…_R1… and …_R2…).`]);
+  }
+  const trunc = done.filter(g => g.all.truncated);
+  if (trunc.length) checks.push(['crit', `${listNames(trunc)}: the file ends partway through, so it is incomplete. Download it again.`]);
+  const part = done.filter(g => g.all.partial && !g.all.truncated);
+  if (part.length) checks.push(['info', `${listNames(part)}: only part of the file was read (scan stopped early or limited in Scan settings), so read counts and the true mapping rate are not available. Re-scan to read it all.`]);
+  if (done.some(g => (g.all.offsets || [g.all.offset]).includes(64))) checks.push(['warn', 'Some files use the old Phred+64 quality encoding (Illumina 1.3–1.7). Most current tools expect Phred+33; aligners need to be told (for example HISAT2 --phred64), or convert with seqtk.']);
+  const fcs = new Map();
+  for (const g of done) for (const l of g.all.lanes) { const fc = l.split(':')[0]; if (!fcs.has(fc)) fcs.set(fc, new Set()); fcs.get(fc).add(g.name); }
+  if (fcs.size > 1) checks.push(['info', `Reads come from ${fcs.size} different flowcells: ${[...fcs].map(([fc, set]) => fc + ' (' + set.size + ' sample' + (set.size > 1 ? 's' : '') + ')').join(', ')}. Sequencing run can act as a batch effect; if each sample sits on one flowcell, consider putting it in the Batch column of the Study tab.`]);
+  const ad = done.filter(g => fqMetrics(g.all).adapter > 0.05);
+  if (ad.length) checks.push(['info', `${listNames(ad)}: over 5% of reads contain adapter sequence (short inserts). STAR soft-clips it, but trimming first (fastp, Trim Galore) helps other aligners and quantifiers.`]);
+  const lowq = done.filter(g => fqMetrics(g.all).q30 < 0.8);
+  if (lowq.length) checks.push(['warn', `${listNames(lowq)}: fewer than 80% of bases are Q30 or better, below what current Illumina runs usually deliver.`]);
+  const link = done.filter(g => g.bam && g.bam.res && !g.all.partial);
+  const over = link.filter(g => g.bam.res.flag.primary > g.all.reads);
+  if (over.length) checks.push(['crit', `${listNames(over)}: the BAM has more primary reads than the FASTQ files. They do not belong together, or some FASTQ files are missing.`]);
+  const dropped = link.filter(g => g.bam.res.flag.primary < g.all.reads);
+  if (dropped.length) checks.push(['info', `${listNames(dropped)}: the BAM holds fewer reads than the FASTQ files, so unmapped (or trimmed-away) reads were left out of the BAM. The Mapped column below is the true mapping rate, measured against every sequenced read.`]);
+  if (!gs.length) return '<div class="empty"><h3>No FASTQ files</h3></div>';
+  parts.push(checks.map(([lv, t]) => `<div class="callout ${lv === 'info' ? '' : lv}">${esc(t)}</div>`).join(''));
+  // table
+  const P = v => (v == null ? '–' : (100 * v).toFixed(1) + '%');
+  const rowsT = gs.map((g, i) => {
+    const mt = fqMetrics(g.all), bam = g.bam && g.bam.res && g.all && !g.all.partial ? g.bam.res : null;
+    return { g, i, v: mt ? { reads: g.paired ? g.res1.reads : g.all.reads, len: mt.meanLen, q30: mt.q30, meanQ: mt.meanQ, gc: mt.gc, adapter: mt.adapter, polyG: mt.polyG, dup: mt.dup, lanes: g.all.lanes.length, mapped: bam ? bam.flag.primaryMapped / g.all.reads : null } : null };
+  });
+  const cols = [['reads', gs.some(g => g.paired) ? 'Read pairs' : 'Reads', fmtC, 1], ['len', 'Mean length', v => Math.round(v) + ' bp', 1], ['q30', '≥Q30 bases', P, 1], ['meanQ', 'Mean Q', v => v.toFixed(1), 1], ['gc', 'GC', P, 1], ['adapter', 'Adapter', P, 1], ['polyG', 'Poly-G', P, 1], ['dup', 'Duplicates*', P, 1], ['lanes', 'Lanes', fmt, 1], ['mapped', 'Mapped (BAM)', P, 1]].filter(([k]) => rowsT.some(x => x.v && x.v[k] != null));
+  const flags = {};
+  const vr = rowsT.filter(x => x.v);
+  if (vr.length >= 4) for (const [k, , , num] of cols) {
+    if (!num || k === 'lanes') continue;
+    const vals = vr.map(x => x.v[k]).filter(v => v != null);
+    if (vals.length < 4) continue;
+    const med = median(vals), mad = median(vals.map(v => Math.abs(v - med))) * 1.4826;
+    const frac = !['reads', 'len', 'meanQ'].includes(k);
+    vr.forEach(x => { const v = x.v[k], d = v == null ? 0 : Math.abs(v - med); if (v != null && mad > 0 && d / mad > 3.5 && (frac ? d >= Math.max(0.03, 0.25 * Math.abs(med)) : d >= (k === 'meanQ' ? 2 : 0.5 * Math.abs(med)))) (flags[x.i] ||= new Set()).add(k); });
+  }
+  const sel = Math.min(S.fqSel || 0, gs.length - 1);
+  parts.push(`<div class="card"><h3>Samples</h3><p class="sub">FASTQ files are grouped into samples by name: <code>…_R1…</code>/<code>…_R2…</code> are mates and <code>…_L001…</code>, <code>…_L002…</code> lanes are merged. A sample whose name matches a BAM in this session is linked to it, which gives the true mapping rate. *Duplicates are estimated from the first 200,000 reads, as FastQC does; high values are normal for RNA-seq.</p>
+    <div class="scroll"><table class="qc"><thead><tr><th>Sample</th><th>Files</th>${cols.map(c => `<th class="n">${esc(c[1])}</th>`).join('')}<th>Status</th></tr></thead><tbody>
+    ${rowsT.map(x => `<tr class="click${x.i === sel ? ' selrow' : ''}" data-fq="${x.i}" tabindex="0"><td class="nowrap"><span class="gchip" style="background:${fqColor(x.g, x.i)}"></span>${esc(x.g.name)}${x.g.bam ? ' <span class="mute small">· BAM</span>' : ''}</td><td class="small">${x.g.paired ? 'R1 + R2' : x.g.r1.length ? 'R1 only' : x.g.r2.length ? 'R2 only' : 'single'}${x.g.files.length > (x.g.paired ? 2 : 1) ? ' · ' + x.g.files.length + ' files' : ''}</td>
+      ${cols.map(([k, , f, num]) => { const fl = flags[x.i] && flags[x.i].has(k); return `<td class="n${fl ? ' out' : ''}" ${fl ? 'title="Far from the other samples"' : ''}>${x.v && x.v[k] != null ? esc(f(x.v[k])) : '–'}</td>`; }).join('')}<td class="small" id="fqst-${keyOf(x.g.name)}">${esc(fqStatusText(x.g))}</td></tr>`).join('')}
+    </tbody></table></div><div class="toolbar" style="margin-top:8px"><button class="btn sm" data-act="add">Add files</button></div></div>`);
+  if (!done.length) { parts.push('<p class="mute">Charts appear as files finish.</p>'); return parts.join(''); }
+  // comparison charts
+  const rd = S.fqRead === 2 && done.some(g => g.res2) ? 2 : 1;
+  const pick = g => (rd === 2 ? g.res2 : g.res1 || g.resSE || g.all);
+  const ser = done.map(g => ({ g, r: pick(g), i: gs.indexOf(g) })).filter(x => x.r);
+  const maxLen = Math.min(500, Math.max(...ser.map(x => x.r.lenMax)));
+  const xl = Array.from({ length: maxLen }, (_, i) => String(i + 1));
+  const legend = `<div class="legend">${(() => { const groups = [...new Set(ser.filter(x => x.g.bam && x.g.bam.group.trim()).map(x => x.g.bam.group.trim()))]; if (groups.length && ser.every(x => x.g.bam && x.g.bam.group.trim())) return groups.map(gp => `<span><i style="background:${groupColor(gp)}"></i>${esc(gp)}</span>`).join(''); return ser.map(x => `<span><i style="background:${fqColor(x.g, x.i)}"></i>${esc(x.g.name)}</span>`).join(''); })()}</div>`;
+  const qSeries = ser.map(x => ({ name: x.g.name, color: fqColor(x.g, x.i), y: posQuant(x.r).mean }));
+  const adSeries = ser.map(x => { const c = []; let acc = 0; for (let i = 0; i < maxLen; i++) { for (let k = 0; k < 4; k++) acc += x.r.adPos[k][i] || 0; c.push(100 * acc / Math.max(1, x.r.reads)); } return { name: x.g.name, color: fqColor(x.g, x.i), y: c }; });
+  const gcSeries = ser.map(x => { const t = sum(x.r.gcHist) || 1; return { name: x.g.name, color: fqColor(x.g, x.i), y: x.r.gcHist.map(v => 100 * v / t) }; });
+  const tick5 = n => { const st = n > 200 ? 50 : n > 80 ? 20 : 10, o = [{ i: 0, t: '1' }]; for (let v = st; v <= n; v += st) o.push({ i: v - 1, t: String(v) }); return o; };
+  parts.push(`<div class="toolbar"><h3 style="margin:0">Compare samples</h3>${done.some(g => g.paired) ? `<label class="small">Show <select id="fqRead"><option value="1" ${rd === 1 ? 'selected' : ''}>read 1</option><option value="2" ${rd === 2 ? 'selected' : ''}>read 2</option></select></label>` : ''}</div>
+    <div class="grid3">
+    ${fig('Mean quality by position', 'Phred score along the read; a gentle fall toward the 3′ end is normal.', { draw: drawMulti, series: qSeries, xl, xticks: tick5(maxLen), yMin: 0, yMax: 42, yfmt: v => String(Math.round(v)), xTitle: 'Position in read (bp)', tipFmt: v => 'Q' + v.toFixed(1) })}
+    ${fig('Adapter content', 'Share of reads with adapter sequence starting at or before each position (any Illumina, Nextera or small-RNA adapter).', { draw: drawMulti, series: adSeries, xl, xticks: tick5(maxLen), yMin: 0, yMax: Math.max(5, Math.ceil(Math.max(...adSeries.flatMap(s => s.y)) / 5) * 5), yfmt: v => v + '%', xTitle: 'Position in read (bp)', tipFmt: v => v.toFixed(2) + '% of reads' })}
+    ${fig('GC content per read', 'Share of reads at each GC percentage. A second peak can mean contamination or rRNA.', { draw: drawMulti, series: gcSeries, xl: Array.from({ length: 101 }, (_, i) => String(i)), xticks: [0, 20, 40, 60, 80, 100].map(i => ({ i, t: i + '%' })), yMin: 0, yfmt: v => v.toFixed(1) + '%', xTitle: '% GC', tipFmt: v => v.toFixed(2) + '% of reads' })}
+    </div>${legend}`);
+  // detail
+  const g = gs[sel];
+  if (g && g.all) {
+    const r = pick(g) || g.all, Q = posQuant(r), n = Q.mean.length, xs = Array.from({ length: n }, (_, i) => String(i + 1));
+    const tot = i => { let t = 0; for (let b = 0; b < 5; b++) t += r.comp[i * 5 + b]; return t || 1; };
+    const compS = [['A', 'var(--s6)', 0], ['C', 'var(--s1)', 1], ['G', 'var(--s2)', 2], ['T', 'var(--s8)', 3], ['N', 'var(--mute)', 4]].map(([nm, c, b]) => ({ name: nm, color: c, y: xs.map((_, i) => 100 * r.comp[i * 5 + b] / tot(i)) }));
+    const adS = r.adapters.map((nm, k) => { const c = []; let acc = 0; for (let i = 0; i < n; i++) { acc += r.adPos[k][i]; c.push(100 * acc / Math.max(1, r.reads)); } return { name: nm, color: ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s5)', 'var(--s7)'][k], y: c }; }).filter(s => s.y[s.y.length - 1] > 0);
+    const [mqs, mqe] = trimRange(r.meanQ);
+    const mqx = [], mqy = [];
+    for (let i = mqs; i <= mqe; i++) { mqx.push(String(i - r.shift)); mqy.push(r.meanQ[i]); }
+    const lev = r.dup ? r.dup.levels : [], levL = ['1', '2', '3–4', '5–9', '10–49', '50–99', '100–999', '1000+'];
+    const mt = fqMetrics(r);
+    let lenFig = '';
+    if (r.lenMin < r.lenMax) { const [a, b] = trimRange(r.lenHist); const lx = [], ly = []; const w = Math.max(1, Math.ceil((b - a + 1) / 80)); for (let i = a; i <= b; i += w) { lx.push(w > 1 ? i + '–' + Math.min(b, i + w - 1) : String(i)); ly.push(sum(r.lenHist.slice(i, i + w))); } lenFig = fig('Read length', 'Variable lengths usually mean the reads were trimmed already.', { kind: 'bar', xl: lx, y: ly, xTitle: 'Bases', tip: i => `<b>${esc(lx[i])} bp</b><br>${fmt(ly[i])} reads` }); }
+    parts.push(`<div class="card"><div class="toolbar"><h3 style="margin:0">Sample detail</h3><select id="fqSel" aria-label="Sample">${gs.map((x, i) => `<option value="${i}" ${i === sel ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>${g.paired ? `<span class="small mute">showing read ${rd}</span>` : ''}</div>
+      <dl class="kv" style="margin-top:8px">${g.files.map(f => `<dt>${esc(f.read ? 'R' + f.read + (f.lane ? ' L' + f.lane : '') : 'File')}</dt><dd><span class="mono">${esc(f.file.name)}</span> · ${fmtBytes(f.file.size)}${f.res ? ' · ' + fmt(f.res.reads) + ' reads' + (f.res.gz ? '' : ' · uncompressed') : ''}</dd>`).join('')}
+        <dt>First read</dt><dd class="mono small">${esc(g.all.firstHeader || '–')}</dd><dt>Flowcell:lane</dt><dd>${esc(g.all.lanes.join(', ') || 'not in read names')}</dd><dt>Quality encoding</dt><dd>Phred+${esc((g.all.offsets || [g.all.offset]).join(' and Phred+'))}</dd>
+        ${g.bam && g.bam.res && !g.all.partial ? `<dt>Matching BAM</dt><dd>${esc(g.bam.file.name)}: ${fmt(g.bam.res.flag.primaryMapped)} of ${fmt(g.all.reads)} sequenced reads mapped (${pct(g.bam.res.flag.primaryMapped, g.all.reads)}); the BAM holds ${fmt(g.bam.res.flag.primary)} primary reads${g.bam.res.flag.primary < g.all.reads ? ', so ' + fmt(g.all.reads - g.bam.res.flag.primary) + ' reads are not in it' : ''}.</dd>` : ''}</dl></div>
+    <div class="grid2">
+      ${fig('Quality by position', `Shaded band: 10th–90th percentile; line: median. ${fmt(r.reads)} reads, ${pct(mt.q30, 1)} of bases ≥ Q30.`, { draw: drawMulti, series: [{ name: 'Median', color: 'var(--s1)', y: Q.med }, { name: 'Mean', color: 'var(--ink)', y: Q.mean, dash: true }], band: { lo: Q.p10, hi: Q.p90 }, legend: [['Median', 'var(--s1)'], ['Mean', 'var(--ink)', true], ['10th–90th percentile', 'color-mix(in srgb, var(--s1) 25%, transparent)']], xl: xs, xticks: tick5(n), yMin: 0, yMax: 42, yfmt: v => String(Math.round(v)), xTitle: 'Position in read (bp)', tipFmt: v => 'Q' + v.toFixed(1) })}
+      ${fig('Base composition by position', 'Uneven A/C/G/T over the first 10–12 bases is the normal random-hexamer priming bias of RNA-seq libraries.', { draw: drawMulti, series: compS, legend: compS.map(c => [c.name, c.color]), xl: xs, xticks: tick5(n), yMin: 0, yfmt: v => v + '%', xTitle: 'Position in read (bp)', tipFmt: v => v.toFixed(1) + '%' })}
+      ${adS.length ? fig('Adapter and poly-A/G content', 'Cumulative share of reads containing each sequence by position. Poly-G tails come from two-colour Illumina chemistry (NextSeq, NovaSeq) reading past the insert.', { draw: drawMulti, series: adS, legend: adS.map(c => [c.name, c.color]), xl: xs, xticks: tick5(n), yMin: 0, yfmt: v => v + '%', xTitle: 'Position in read (bp)', tipFmt: v => v.toFixed(2) + '% of reads' }) : '<div class="card"><h4>Adapter and poly-A/G content</h4><p class="sub">No adapter, poly-A or poly-G sequence found.</p></div>'}
+      ${fig('Mean quality per read', 'Reads by their average Phred score.', { kind: 'bar', xl: mqx, y: mqy, xTitle: 'Mean Phred quality', cls: i => (+mqx[i] < 20 ? 'mk2' : 'mk'), tip: i => `<b>Q${mqx[i]}</b><br>${fmt(mqy[i])} reads (${pct(mqy[i], r.reads)})` })}
+      ${r.dup ? fig('Duplication levels', `Share of the first ${fmt(r.dup.sampled)} reads by how often their sequence occurs. ${pct(r.dup.distinct, r.dup.sampled)} would remain after removing duplicates. Highly expressed genes make RNA-seq look duplicated.`, { kind: 'bar', xl: levL, y: lev.map(v => 100 * v / Math.max(1, r.dup.sampled)), yfmt: v => Math.round(v) + '%', xTitle: 'Copies of the sequence', tip: i => `<b>${levL[i]} copies</b><br>${(100 * lev[i] / Math.max(1, r.dup.sampled)).toFixed(1)}% of sampled reads` }) : ''}
+      ${lenFig}
+    </div>
+    <div class="card"><h3>Overrepresented sequences</h3><p class="sub">Sequences making up more than 0.1% of the first ${fmt(r.dup ? r.dup.sampled : 0)} reads. In RNA-seq most are fragments of very highly expressed transcripts (mitochondrial, ribosomal or tissue-specific genes); paste one into NCBI BLAST to identify it.</p>
+      ${r.dup && r.dup.top.length ? `<div class="scroll"><table><thead><tr><th>Sequence (first 50 bases)</th><th class="n">Count</th><th class="n">Share</th><th>Possible source</th></tr></thead><tbody>${r.dup.top.map(t => `<tr><td class="mono small">${esc(t.seq)}</td><td class="n">${fmt(t.count)}</td><td class="n">${pct(t.count, r.dup.sampled, 2)}</td><td>${esc(t.source || 'No hit')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="mute">None above 0.1%.</p>'}</div>`);
+  }
+  return parts.join('');
+}
+function bindFastq(el) {
+  $$('[data-fq]', el).forEach(r => { const go = () => { S.fqSel = +r.dataset.fq; const y = scrollY; renderPanel(); scrollTo(0, y); }; r.onclick = go; r.onkeydown = e => { if (e.key === 'Enter') go(); }; });
+  if ($('#fqSel')) $('#fqSel').onchange = e => { S.fqSel = +e.target.value; const y = scrollY; renderPanel(); scrollTo(0, y); };
+  if ($('#fqRead')) $('#fqRead').onchange = e => { S.fqRead = +e.target.value; const y = scrollY; renderPanel(); scrollTo(0, y); };
+  $$('[data-act=add]', el).forEach(b => b.onclick = () => fileIn.click());
+}
+function drawMulti(el) {
+  const spec = CH.get(el.dataset.chart);
+  if (!spec) return;
+  const W = el.clientWidth, H = el.clientHeight;
+  if (!W || !H) return;
+  const SR = spec.series, n = spec.xl.length;
+  let ymax = spec.yMax ?? 0;
+  if (spec.yMax == null) for (const s of SR) for (const v of s.y) if (v != null && v > ymax) ymax = v;
+  const yMin = spec.yMin ?? 0, step = niceStep((ymax - yMin) || 1, W < 420 ? 3 : 4), top = Math.max(yMin + step, Math.ceil((ymax - yMin) / step - 1e-9) * step + yMin);
+  const yfmt = spec.yfmt || fmtC, ticks = [];
+  for (let v = yMin; v <= top + 1e-9; v += step) ticks.push(+v.toFixed(10));
+  const m = { l: Math.max(30, Math.max(...ticks.map(t => yfmt(t).length)) * 7.5 + 16), r: 10, t: 10, b: spec.xTitle ? 44 : 28 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b, band = pw / n;
+  if (pw < 40 || ph < 40 || !n) return;
+  const X = i => m.l + band * (i + 0.5), Y = v => m.t + ph - (Math.min(top, Math.max(yMin, v)) - yMin) / (top - yMin) * ph;
+  let s = ticks.map(t => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(t)}" y2="${Y(t)}" style="stroke:var(--line)"/><text x="${m.l - 8}" y="${Y(t) + 4}" text-anchor="end">${esc(yfmt(t))}</text>`).join('');
+  const xt = spec.xticks || [];
+  let lastX = -1e9;
+  for (const o of xt) { const x = X(o.i); if (x - lastX < 30) continue; lastX = x; s += `<text x="${x}" y="${H - m.b + 18}" text-anchor="middle">${esc(o.t)}</text>`; }
+  if (spec.xTitle) s += `<text x="${m.l + pw / 2}" y="${H - 6}" text-anchor="middle">${esc(spec.xTitle)}</text>`;
+  if (spec.band) {
+    let up = '', dn = '';
+    spec.band.hi.forEach((v, i) => { if (v != null) up += (up ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); });
+    for (let i = spec.band.lo.length - 1; i >= 0; i--) if (spec.band.lo[i] != null) dn += 'L' + X(i).toFixed(1) + ' ' + Y(spec.band.lo[i]).toFixed(1);
+    if (up) s += `<path d="${up}${dn}Z" style="fill:var(--s1);opacity:.14"/>`;
+  }
+  const path = y => { let d = ''; y.forEach((v, i) => { if (v == null) return; d += (d ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); }); return d; };
+  SR.forEach((sr, k) => { s += `<path data-k="${k}" d="${path(sr.y)}" style="fill:none;stroke:${sr.color};stroke-width:2;stroke-linejoin:round${sr.dash ? ';stroke-dasharray:5 4' : ''}"/>`; });
+  s += `<line id="xh" x1="0" x2="0" y1="${m.t}" y2="${m.t + ph}" style="stroke:var(--mute)" visibility="hidden"/>`;
+  el.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(spec.label || 'line chart')}">${s}</svg>`;
+  const svg = el.firstChild, paths = [...svg.querySelectorAll('path[data-k]')];
+  svg.onmousemove = e => {
+    const b = svg.getBoundingClientRect(), mx = e.clientX - b.left, my = e.clientY - b.top, i = Math.floor((mx - m.l) / band);
+    if (i < 0 || i >= n) { hideTip(); return; }
+    let best = -1, bd = 1e9;
+    SR.forEach((sr, k) => { const v = sr.y[i]; if (v == null) return; const d = Math.abs(Y(v) - my); if (d < bd) { bd = d; best = k; } });
+    if (best < 0) { hideTip(); return; }
+    paths.forEach((p, k) => { p.style.opacity = SR.length > 1 && k !== best ? '.3' : '1'; p.style.strokeWidth = k === best ? '3' : '2'; });
+    const xh = svg.querySelector('#xh'); xh.setAttribute('x1', X(i)); xh.setAttribute('x2', X(i)); xh.setAttribute('visibility', 'visible');
+    const sr = SR[best];
+    showTip(e, `<b>${esc(sr.name)}</b><br>${esc(spec.xTitle ? spec.xTitle.replace(/ \(.*\)$/, '') : 'x')} ${esc(spec.xl[i])}: ${esc((spec.tipFmt || (v => v.toFixed(2)))(sr.y[i]))}${spec.band ? `<br>10th–90th percentile: ${spec.band.lo[i]}–${spec.band.hi[i]}` : ''}`);
+  };
+  svg.onmouseleave = () => { hideTip(); paths.forEach(p => { p.style.opacity = '1'; p.style.strokeWidth = '2'; }); svg.querySelector('#xh').setAttribute('visibility', 'hidden'); };
+}
+
 // ---------------- copy & download ----------------
 const COPY = {};
 async function copyText(text, btn) {
@@ -1923,7 +2976,7 @@ async function copyText(text, btn) {
 }
 let DL = null;
 try { if (window.claude && window.claude.use) window.claude.use('downloads').then(x => { DL = x; }).catch(() => {}); } catch (_) {}
-async function saveFile(name, text) {
+async function saveFile(name, text, mime = 'text/csv') {
   if (DL) {
     try { const r = await DL.save({ filename: name, data: text }); if (r && r.status === 'saved') toast('Saved ' + name); }
     catch (e) { if (e && e.code === 'declined') return; toast('Download isn\'t available here; use Copy table instead.'); }
@@ -1931,7 +2984,7 @@ async function saveFile(name, text) {
   }
   if (!window.claude) {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = name;
+    a.href = URL.createObjectURL(new Blob([text], { type: mime })); a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     return;
@@ -2079,7 +3132,7 @@ async function loadRegion() {
   $('#locIn').value = locStr();
   $('#bstat').innerHTML = `<span class="spin"></span> Reading ${esc(locStr())} (${fmtLen(BR.end - BR.start)})…`;
   try {
-    const d = await send({ type: 'region', id, refID: BR.refID, start: BR.start, end: BR.end, skipDup: S.opts.skipDup, maxReads: 4000, maxReadWidth: 100000 }, 'region');
+    const d = await send({ type: 'region', id, fid: S.cur.fid, refID: BR.refID, start: BR.start, end: BR.end, skipDup: S.opts.skipDup, maxReads: 4000, maxReadWidth: 100000 }, 'region');
     if (id !== BR.seq) return;
     BR.data = d; BR.sel = null;
   } catch (e) { if (id !== BR.seq) return; BR.err = e.message; BR.data = null; }
@@ -2285,7 +3338,7 @@ new MutationObserver(reTheme).observe(document.documentElement, { attributes: tr
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', reTheme);
 
 // ---------------- demo data (simulated in the browser) ----------------
-function makeDemo() {
+function makeDemo(opts = {}) {
   let seed = 20261203;
   const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
@@ -2328,10 +3381,12 @@ function makeDemo() {
     });
   }
   // reads
-  const RL = 100, NP = 24000, recs = [];
-  const wsum = sum(genes.map(g => g.expr));
-  const pickGene = () => { let x = rnd() * wsum; for (const g of genes) { x -= g.expr; if (x <= 0) return g; } return genes[genes.length - 1]; };
-  const qual = n => { const q = new Uint8Array(n); for (let i = 0; i < n; i++) { const v = 38 - 11 * (i / n) ** 2 + gauss() * 3; q[i] = v > 34 ? 37 : v > 27 ? 25 : v > 18 ? 14 : 2; } return q; };
+  if (opts.readSeed) seed = opts.readSeed;
+  const RL = 100, NP = opts.pairs || 24000, recs = [];
+  const wts = genes.map((g, i) => g.expr * (opts.mul ? opts.mul(g, i) : 1));
+  const wsum = sum(wts);
+  const pickGene = () => { let x = rnd() * wsum; for (let i = 0; i < genes.length; i++) { x -= wts[i]; if (x <= 0) return genes[i]; } return genes[genes.length - 1]; };
+  const qual = n => { const q = new Uint8Array(n); for (let i = 0; i < n; i++) { const v = 40 - 8 * (i / n) ** 2 + gauss() * 2.5; q[i] = v > 33 ? 37 : v > 27 ? 25 : v > 18 ? 14 : 2; } return q; };
   const txBlocks = (t, ts, n) => { const b = []; let o = 0; for (const [s, e] of t) { const el = e - s, a = Math.max(ts, o), c = Math.min(ts + n, o + el); if (a < c) b.push([s + a - o, s + c - o]); o += el; } return b; };
   let qn = 0;
   const mkRead = (c, blocks, rev, flag, extra) => {
@@ -2396,9 +3451,30 @@ function makeDemo() {
       }
     }
   }
+  let fq = null;
+  if (opts.fastq) {
+    const fc = opts.flowcell || 'HDEMO1XX', lane = opts.lane || 1, idx = opts.index || 'ATCACG', ch = 'ACGT', cmp = [3, 2, 1, 0];
+    const A1 = 'AGATCGGAAGAGCACACGTCTGAACTCCAGTCAC', A2 = 'AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGT';
+    const byName = new Map(), out = [[], []];
+    for (const r of recs) { if (r.flag & 256) continue; if (!byName.has(r.name)) byName.set(r.name, [null, null]); byName.get(r.name)[r.flag & 128 ? 1 : 0] = r; }
+    for (const pr of byName.values()) {
+      const x = 1000 + ri(0, 30000), y = 1000 + ri(0, 30000), ad = rnd() < 0.03, pg = rnd() < 0.015, k = ri(10, 30);
+      pr.forEach((r, j) => {
+        if (!r) return;
+        const n = r.seq.length, rv = r.flag & 16;
+        let sq = '', ql = '';
+        for (let t = 0; t < n; t++) { const p2 = rv ? n - 1 - t : t; sq += ch[rv ? cmp[r.seq[p2]] : r.seq[p2]]; ql += String.fromCharCode(r.qual[p2] + 33); }
+        if (ad) sq = sq.slice(0, n - k) + (j ? A2 : A1).slice(0, k);
+        else if (pg && j === 1) sq = sq.slice(0, n - k) + 'G'.repeat(k);
+        out[j].push('@A00123:45:' + fc + ':' + lane + ':1101:' + x + ':' + y + ' ' + (j + 1) + ':N:0:' + idx + '\n' + sq + '\n+\n' + ql + '\n');
+      });
+    }
+    fq = out.map((lines, j) => new File([lines.join('')], (opts.sample || 'demo') + '_R' + (j + 1) + '.fastq'));
+  }
+  if (opts.dropUnmapped) { let w = 0; for (const r of recs) if (r.c >= 0) recs[w++] = r; recs.length = w; }
   recs.sort((a, b) => (a.c < 0) - (b.c < 0) || a.c - b.c || a.pos - b.pos);
   // encode BAM
-  const text = '@HD\tVN:1.6\tSO:coordinate\n' + refs.map(([n, l]) => `@SQ\tSN:${n}\tLN:${l}\n`).join('') + '@RG\tID:demo\tSM:demo_sample\tPL:ILLUMINA\tLB:stranded_polyA\n@PG\tID:STAR\tPN:STAR\tVN:2.7.11b\tCL:STAR --genomeDir index --readFilesIn demo_R1.fq.gz demo_R2.fq.gz --outSAMtype BAM SortedByCoordinate --outSAMstrandField intronMotif\n@CO\tSimulated reads made by BAM Explorer for demonstration\n';
+  const text = '@HD\tVN:1.6\tSO:coordinate\n' + refs.map(([n, l]) => `@SQ\tSN:${n}\tLN:${l}\n`).join('') + '@RG\tID:demo\tSM:' + (opts.sample || 'demo_sample') + '\tPL:ILLUMINA\tLB:stranded_polyA\n@PG\tID:STAR\tPN:STAR\tVN:2.7.11b\tCL:STAR --genomeDir index --readFilesIn ' + (opts.sample || 'demo') + '_R1.fq.gz ' + (opts.sample || 'demo') + '_R2.fq.gz --outSAMtype BAM SortedByCoordinate --outSAMstrandField intronMotif\n@CO\tSimulated reads made by BAM Explorer for demonstration\n';
   const te = new TextEncoder(), tb = te.encode(text);
   const parts = [];
   let size = 12 + tb.length;
@@ -2453,7 +3529,23 @@ function makeDemo() {
   };
   for (let i = 0; i < raw.length; i += CH) out.push(block(raw.subarray(i, i + CH)));
   out.push(new Uint8Array([31, 139, 8, 4, 0, 0, 0, 0, 0, 255, 6, 0, 66, 67, 2, 0, 27, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
-  return { bam: new File(out, 'demo_stranded_PE.bam'), gtf: new File([gtf], 'demo_genes.gtf') };
+  return { bam: new File(out, opts.name || 'demo_stranded_PE.bam'), gtf: new File([gtf], 'demo_genes.gtf'), genes, fq };
+}
+// Six simulated samples: two brain regions x three rats, with a handful of region-specific genes
+function makeDemoStudy() {
+  const regions = ['cortex', 'striatum'], rats = ['rat1', 'rat2', 'rat3'];
+  const fold = { 2: 6, 7: 4, 11: 0.2, 15: 5, 19: 0.25 };
+  const hashN = (a, b) => { let x = Math.imul(a + 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x27d4eb2f, 0xc2b2ae35); x ^= x >>> 15; x = Math.imul(x, 0x2c1b3c6d); x ^= x >>> 12; const u = ((x >>> 0) + 1) / 4294967297; x = Math.imul(x ^ 0x5bd1e995, 0x27d4eb2d); const v = ((x >>> 0) + 1) / 4294967297; return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  const bams = [], fqs = [], idx = ['ATCACG', 'CGATGT', 'TTAGGC', 'TGACCA', 'ACAGTG', 'GCCAAT'];
+  let gtf = null, k = 0;
+  for (const reg of regions) for (let r = 0; r < rats.length; r++) {
+    k++;
+    const nm = reg + '_' + rats[r];
+    const d = makeDemo({ readSeed: 1000 + 37 * k, pairs: 12000, name: nm + '.bam', sample: nm, fastq: true, dropUnmapped: true, flowcell: r < 2 ? 'HDEMO1XX' : 'HDEMO2XX', lane: 1, index: idx[k - 1],
+      mul: (g, i) => (reg === 'striatum' && fold[i] ? fold[i] : 1) * Math.exp(0.25 * hashN(r + 1, i)) * Math.exp(0.12 * hashN(100 + k, i)) });
+    bams.push(d.bam); fqs.push(...d.fq); gtf = gtf || d.gtf;
+  }
+  return { bams, fqs, gtf };
 }
 
 // ---------------- hero illustration ----------------
